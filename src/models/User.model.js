@@ -12,6 +12,7 @@ const SECRET_FIELDS = [
   "failedLoginAttempts",
   "lockedUntil",
   "googleId",
+  "facebookId",
 ];
 
 const User = sequelize.define(
@@ -70,6 +71,7 @@ const User = sequelize.define(
     resetTokenHash: DataTypes.STRING,
     resetTokenExpiresAt: DataTypes.DATE,
     googleId: { type: DataTypes.STRING, unique: true },
+    facebookId: { type: DataTypes.STRING, unique: true },
   },
   {
     tableName: "users",

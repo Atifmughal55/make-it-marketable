@@ -11,6 +11,10 @@ import {
   googleStart,
   googleCallback,
 } from "../controllers/google.controller.js";
+import {
+  facebookStart,
+  facebookCallback,
+} from "../controllers/facebook.controller.js";
 
 const router = Router();
 
@@ -25,4 +29,8 @@ router.get("/me", protect, (req, res) => res.json({ user: req.user }));
 
 router.get("/google", authLimit, googleStart);
 router.get("/google/callback", authLimit, googleCallback);
+
+router.get("/facebook", authLimit, facebookStart);
+router.get("/facebook/callback", authLimit, facebookCallback);
+
 export default router;
