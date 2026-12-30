@@ -7,6 +7,10 @@ import {
   logout,
 } from "../controllers/auth.controller.js";
 import { protect } from "../middleware/auth.middleware.js";
+import {
+  googleStart,
+  googleCallback,
+} from "../controllers/google.controller.js";
 
 const router = Router();
 
@@ -19,4 +23,6 @@ router.post("/refresh", refresh);
 router.post("/logout", protect, logout);
 router.get("/me", protect, (req, res) => res.json({ user: req.user }));
 
+router.get("/google", authLimit, googleStart);
+router.get("/google/callback", authLimit, googleCallback);
 export default router;
