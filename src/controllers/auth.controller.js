@@ -99,3 +99,59 @@ export const login = async (req, res) => {
 
   return res.json({ accessToken, user });
 };
+
+const hash = (value) => crypto.createHash("sha256").update(value).digest("hex");
+const COOKIE = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "strict",
+  path: "/api/auth",
+};
+
+export const refresh = async (req, res) => {
+  const token = req.cookies.refreshToken;
+  let payload;
+  try {
+    payload = jwt.verify(token, process.env.JWT_REFRESH_SECRET, {
+      algorithms: ["HS256"],
+    });
+  } catch {
+    return res.status(401).json({ message: "Please log in" });
+  }
+
+  const user = await User.unscoped().findByPk(payload.id);
+  if (
+    !user?.isActive ||
+    user.tokenVersion !== payload.v ||
+    user.refreshTokenHash !== hash(token)
+  ) {
+    return res.status(401).json({ message: "Please log in" });
+  }
+
+  // Har refresh par naya token; purana bekaar
+  const data = { id: user.id, v: user.tokenVersion };
+  const accessToken = jwt.sign(data, process.env.JWT_ACCESS_SECRET, {
+    expiresIn: "15m",
+  });
+  const newRefresh = jwt.sign(data, process.env.JWT_REFRESH_SECRET, {
+    expiresIn: "7d",
+    jwtid: crypto.randomUUID(),
+  });
+  await user.update({ refreshTokenHash: hash(newRefresh) });
+
+  res.cookie("refreshToken", newRefresh, {
+    ...COOKIE,
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  });
+  return res.json({ accessToken });
+};
+
+export const logout = async (req, res) => {
+  // tokenVersion barhane se saare purane tokens khatam
+  await req.user.update({
+    refreshTokenHash: null,
+    tokenVersion: req.user.tokenVersion + 1,
+  });
+  res.clearCookie("refreshToken", COOKIE);
+  return res.json({ message: "Logged out" });
+};
