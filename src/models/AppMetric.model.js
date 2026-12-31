@@ -55,7 +55,10 @@ const AppMetric = sequelize.define(
       allowNull: false,
       defaultValue: "USD",
     },
-
+    installs: {
+      type: DataTypes.BIGINT,
+      allowNull: true, // iOS par nahi milta
+    },
     // Ye record kis date ka hai?
     recordedAt: {
       type: DataTypes.DATEONLY,

@@ -3,7 +3,7 @@ import http from "http";
 import app from "./src/app.js";
 import sequelize from "./src/config/database.js";
 import "./src/models/index.js";
-
+import { startCollectionScheduler } from "./src/services/collectionScheduler.service.js";
 const PORT = Number(process.env.PORT || 8000);
 
 const startServer = async () => {
@@ -19,6 +19,8 @@ const startServer = async () => {
     const httpServer = http.createServer(app);
     httpServer.listen(PORT, () => {
       console.log(`Server running at http://localhost:${PORT}`);
+
+      startCollectionScheduler();
     });
   } catch (error) {
     console.error("Server startup failed:", error);

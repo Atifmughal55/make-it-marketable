@@ -49,6 +49,7 @@ const App = sequelize.define(
     category: {
       type: DataTypes.STRING(100),
       allowNull: true,
+      defaultValue: "all",
     },
 
     description: {
