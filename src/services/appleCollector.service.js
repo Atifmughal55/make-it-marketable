@@ -81,7 +81,12 @@ export const collectAppleApps = async ({
   let updated = 0;
   let skipped = 0;
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Karachi",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 
   for (const item of results) {
     if (!item.trackId) {

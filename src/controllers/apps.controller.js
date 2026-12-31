@@ -21,11 +21,15 @@ export const getApps = async (req, res) => {
       country,
       category,
       appType,
+      developer,
       minRating,
+      releaseFrom,
+      releaseTo,
       sortBy = "createdAt",
       order = "DESC",
+      minInstalls,
+      maxInstalls,
     } = req.query;
-
     // Pagination
     const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
     const limit = Math.min(
@@ -74,6 +78,76 @@ export const getApps = async (req, res) => {
       }
     }
 
+    const parsedMinInstalls =
+      minInstalls !== undefined ? Number(minInstalls) : null;
+
+    const parsedMaxInstalls =
+      maxInstalls !== undefined ? Number(maxInstalls) : null;
+
+    if (
+      parsedMinInstalls !== null &&
+      (!Number.isSafeInteger(parsedMinInstalls) || parsedMinInstalls < 0)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "minInstalls must be a valid non-negative integer.",
+      });
+    }
+
+    if (
+      parsedMaxInstalls !== null &&
+      (!Number.isSafeInteger(parsedMaxInstalls) || parsedMaxInstalls < 0)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "maxInstalls must be a valid non-negative integer.",
+      });
+    }
+
+    if (
+      parsedMinInstalls !== null &&
+      parsedMaxInstalls !== null &&
+      parsedMinInstalls > parsedMaxInstalls
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "minInstalls cannot be greater than maxInstalls.",
+      });
+    }
+    const isValidDate = (value) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        return false;
+      }
+
+      const date = new Date(`${value}T00:00:00.000Z`);
+
+      return (
+        !Number.isNaN(date.getTime()) &&
+        date.toISOString().slice(0, 10) === value
+      );
+    };
+
+    if (releaseFrom && !isValidDate(releaseFrom)) {
+      return res.status(400).json({
+        success: false,
+        message: "releaseFrom must be a valid date in YYYY-MM-DD format.",
+      });
+    }
+
+    if (releaseTo && !isValidDate(releaseTo)) {
+      return res.status(400).json({
+        success: false,
+        message: "releaseTo must be a valid date in YYYY-MM-DD format.",
+      });
+    }
+
+    if (releaseFrom && releaseTo && releaseFrom > releaseTo) {
+      return res.status(400).json({
+        success: false,
+        message: "releaseFrom cannot be later than releaseTo.",
+      });
+    }
+
     if (!allowedSortFields.includes(sortBy)) {
       return res.status(400).json({
         success: false,
@@ -93,7 +167,6 @@ export const getApps = async (req, res) => {
     const metricCountryCondition = country
       ? `AND "countryCode" = '${country.toUpperCase()}'`
       : "";
-
     const latestRating = literal(`(
   SELECT "averageRating"
   FROM "app_metrics"
@@ -112,11 +185,51 @@ export const getApps = async (req, res) => {
   LIMIT 1
 )`);
 
+    const latestInstalls = literal(`(
+  SELECT "installs"
+  FROM "app_metrics"
+  WHERE "appId" = "App"."id"
+  ${metricCountryCondition}
+  AND "installs" IS NOT NULL
+  ORDER BY "recordedAt" DESC
+  LIMIT 1
+)`);
     // Build database filters
     const where = {};
 
+    if (parsedMinInstalls !== null || parsedMaxInstalls !== null) {
+      const installsConditions = [];
+
+      if (parsedMinInstalls !== null) {
+        installsConditions.push(
+          literal(`${latestInstalls.val} >= ${parsedMinInstalls}`),
+        );
+      }
+
+      if (parsedMaxInstalls !== null) {
+        installsConditions.push(
+          literal(`${latestInstalls.val} <= ${parsedMaxInstalls}`),
+        );
+      }
+
+      where[Op.and] = [...(where[Op.and] || []), ...installsConditions];
+    }
+    if (releaseFrom || releaseTo) {
+      where.releaseDate = {};
+
+      if (releaseFrom) {
+        where.releaseDate[Op.gte] = releaseFrom;
+      }
+
+      if (releaseTo) {
+        where.releaseDate[Op.lte] = releaseTo;
+      }
+    }
     if (parsedMinRating !== null) {
-      where[Op.and] = [literal(`${latestRating.val} >= ${parsedMinRating}`)];
+      where[Op.and] = [
+        ...(where[Op.and] || []),
+        literal(`${latestRating.val} >= ${parsedMinRating}`),
+      ];
     }
     if (platform) {
       where.platform = platform;
@@ -132,6 +245,11 @@ export const getApps = async (req, res) => {
       };
     }
 
+    if (developer) {
+      where.developer = {
+        [Op.iLike]: `%${developer.trim()}%`,
+      };
+    }
     if (search) {
       where[Op.or] = [
         { title: { [Op.iLike]: `%${search}%` } },
@@ -172,6 +290,7 @@ export const getApps = async (req, res) => {
         "createdAt",
         [latestRating, "latestAverageRating"],
         [latestRatingCount, "latestRatingCount"],
+        [latestInstalls, "latestInstalls"],
       ],
       distinct: true,
       order:
@@ -203,6 +322,11 @@ export const getApps = async (req, res) => {
         sortBy,
         order: sortOrder,
         minRating: parsedMinRating,
+        developer: developer || null,
+        releaseFrom: releaseFrom || null,
+        releaseTo: releaseTo || null,
+        minInstalls: parsedMinInstalls,
+        maxInstalls: parsedMaxInstalls,
       },
       apps: rows,
     });
@@ -301,6 +425,343 @@ export const getAppById = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to fetch app details.",
+    });
+  }
+};
+
+export const getAppOverview = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const app = await App.findOne({
+      where: isUUID(id) ? { id } : { appId: id },
+
+      attributes: [
+        "id",
+        "platform",
+        "appId",
+        "appType",
+        "title",
+        "developer",
+        "developerId",
+        "category",
+        "description",
+        "iconUrl",
+        "storeUrl",
+        "releaseDate",
+        "lastFetchedAt",
+        "isAvailable",
+        "createdAt",
+      ],
+
+      include: [
+        {
+          association: "availabilities",
+          include: [
+            {
+              association: "country",
+              attributes: ["code", "name", "currencyCode"],
+            },
+          ],
+        },
+        {
+          association: "metrics",
+          separate: true,
+          limit: 100,
+          order: [["recordedAt", "DESC"]],
+          attributes: [
+            "id",
+            "countryCode",
+            "averageRating",
+            "ratingCount",
+            "reviewCount",
+            "installs",
+            "downloadsEstimate",
+            "estimatedRevenue",
+            "currency",
+            "recordedAt",
+          ],
+          include: [
+            {
+              association: "country",
+              attributes: ["code", "name", "currencyCode"],
+            },
+          ],
+        },
+      ],
+    });
+
+    if (!app) {
+      return res.status(404).json({
+        success: false,
+        message: "App not found.",
+      });
+    }
+
+    const appData = app.get({ plain: true });
+
+    const metrics = appData.metrics || [];
+    const availabilities = appData.availabilities || [];
+
+    // Latest metric for each country
+    const latestMetricsMap = new Map();
+
+    for (const metric of metrics) {
+      if (!latestMetricsMap.has(metric.countryCode)) {
+        latestMetricsMap.set(metric.countryCode, metric);
+      }
+    }
+
+    const latestMetricsByCountry = Array.from(latestMetricsMap.values());
+
+    // Most recent metric across all countries
+    const latestMetric = metrics[0] || null;
+
+    // Keep history in chronological order for charts
+    const performanceHistory = [...metrics].reverse();
+
+    // Remove nested data from basic app object
+    delete appData.metrics;
+    delete appData.availabilities;
+
+    return res.status(200).json({
+      success: true,
+
+      app: appData,
+
+      overview: {
+        latestMetric,
+        latestMetricsByCountry,
+
+        performanceHistory,
+
+        availableCountries: availabilities,
+
+        totalCountriesAvailable: availabilities.length,
+
+        totalMetricRecords: metrics.length,
+
+        lastDataUpdate: appData.lastFetchedAt,
+      },
+    });
+  } catch (error) {
+    console.error("Get app overview error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch app overview.",
+    });
+  }
+};
+
+export const getAppGrowth = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { country } = req.query;
+
+    // Validate country filter
+    if (country && !/^[A-Za-z]{2}$/.test(country)) {
+      return res.status(400).json({
+        success: false,
+        message: "Country must be a valid 2-letter country code.",
+      });
+    }
+
+    // Find app and its historical metrics
+    const app = await App.findOne({
+      where:
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          id,
+        )
+          ? { id }
+          : { appId: id },
+      attributes: ["id", "platform", "appId", "title", "developer"],
+      include: [
+        {
+          association: "metrics",
+          separate: true,
+          where: country ? { countryCode: country.toUpperCase() } : undefined,
+          attributes: [
+            "countryCode",
+            "averageRating",
+            "ratingCount",
+            "installs",
+            "estimatedRevenue",
+            "currency",
+            "recordedAt",
+          ],
+          order: [["recordedAt", "DESC"]],
+          limit: 200,
+        },
+      ],
+    });
+
+    if (!app) {
+      return res.status(404).json({
+        success: false,
+        message: "App not found.",
+      });
+    }
+
+    const metrics = app.metrics || [];
+
+    if (metrics.length === 0) {
+      return res.status(200).json({
+        success: true,
+        status: "no_metrics",
+        message: "No historical metrics available for this app.",
+        app: {
+          id: app.id,
+          platform: app.platform,
+          appId: app.appId,
+          title: app.title,
+          developer: app.developer,
+        },
+        growth: [],
+      });
+    }
+
+    // Convert metric values safely for calculations
+    const toNumber = (value) => {
+      if (value === null || value === undefined) return null;
+
+      const number = Number(value);
+      return Number.isFinite(number) ? number : null;
+    };
+
+    // Calculate growth between two snapshots
+    const calculateGrowth = (current, previous) => {
+      const currentValue = toNumber(current);
+      const previousValue = toNumber(previous);
+
+      if (currentValue === null || previousValue === null) {
+        return {
+          currentValue,
+          previousValue,
+          change: null,
+          growthPercentage: null,
+        };
+      }
+
+      const change = currentValue - previousValue;
+
+      return {
+        currentValue,
+        previousValue,
+        change,
+        growthPercentage:
+          previousValue === 0
+            ? null
+            : Number(((change / previousValue) * 100).toFixed(2)),
+      };
+    };
+
+    // Group historical records by country
+    const countryGroups = {};
+
+    for (const metric of metrics) {
+      const code = metric.countryCode;
+
+      if (!countryGroups[code]) {
+        countryGroups[code] = [];
+      }
+
+      countryGroups[code].push(metric);
+    }
+
+    const growth = Object.entries(countryGroups).map(
+      ([countryCode, records]) => {
+        // Records are already ordered newest first
+        const current = records[0];
+        const previous = records[1];
+
+        if (!previous) {
+          return {
+            countryCode,
+            status: "insufficient_history",
+            message: "At least two historical records are required.",
+            currentDate: current.recordedAt,
+            previousDate: null,
+            daysBetween: null,
+            metrics: {
+              rating: null,
+              ratingCount: null,
+              installs: null,
+              estimatedRevenue: null,
+            },
+          };
+        }
+
+        const currentDate = new Date(`${current.recordedAt}T00:00:00Z`);
+
+        const previousDate = new Date(`${previous.recordedAt}T00:00:00Z`);
+
+        const daysBetween = Math.round(
+          (currentDate.getTime() - previousDate.getTime()) /
+            (1000 * 60 * 60 * 24),
+        );
+
+        return {
+          countryCode,
+          status: "success",
+          currentDate: current.recordedAt,
+          previousDate: previous.recordedAt,
+          daysBetween,
+          currency: current.currency,
+          metrics: {
+            rating: calculateGrowth(
+              current.averageRating,
+              previous.averageRating,
+            ),
+            ratingCount: calculateGrowth(
+              current.ratingCount,
+              previous.ratingCount,
+            ),
+            installs: calculateGrowth(current.installs, previous.installs),
+            estimatedRevenue: calculateGrowth(
+              current.estimatedRevenue,
+              previous.estimatedRevenue,
+            ),
+          },
+        };
+      },
+    );
+
+    const successfulCountries = growth.filter(
+      (item) => item.status === "success",
+    ).length;
+
+    const overallStatus =
+      successfulCountries === 0
+        ? "insufficient_history"
+        : successfulCountries === growth.length
+          ? "success"
+          : "partial";
+
+    return res.status(200).json({
+      success: true,
+      status: overallStatus,
+      app: {
+        id: app.id,
+        platform: app.platform,
+        appId: app.appId,
+        title: app.title,
+        developer: app.developer,
+      },
+      summary: {
+        totalCountries: growth.length,
+        countriesWithGrowth: successfulCountries,
+        countriesWithoutHistory: growth.length - successfulCountries,
+      },
+      growth,
+    });
+  } catch (error) {
+    console.error("App growth error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to calculate app growth.",
+      error: error.message,
     });
   }
 };
