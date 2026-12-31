@@ -2,7 +2,10 @@ import cron from "node-cron";
 
 import { collectAppleAppsBatch } from "./appleCollector.service.js";
 import { collectGooglePlayApps } from "./googlePlayCollector.service.js";
+import sequelize from "../config/database.js";
 
+// Same lock ID must be used by every instance of this application.
+const COLLECTION_LOCK_ID = 20261231;
 // Apple discovery keywords
 const appleKeywords = [
   "productivity",
@@ -86,12 +89,36 @@ export const runDailyCollection = async () => {
 
   isCollectionRunning = true;
 
-  console.log("==================================");
-  console.log("Daily app collection started.");
-  console.log("==================================");
+  let lockConnection = null;
+  let lockAcquired = false;
 
   try {
-    // 1. Apple App Store collection
+    // Get a dedicated PostgreSQL connection.
+    lockConnection = await sequelize.connectionManager.getConnection({
+      type: "WRITE",
+      useMaster: true,
+    });
+
+    // Try to acquire a database-level lock.
+    const lockResult = await lockConnection.query(
+      "SELECT pg_try_advisory_lock($1) AS locked",
+      [COLLECTION_LOCK_ID],
+    );
+
+    lockAcquired = lockResult.rows[0]?.locked === true;
+
+    if (!lockAcquired) {
+      console.log(
+        "Another server is already running daily collection. Skipping.",
+      );
+      return;
+    }
+
+    console.log("==================================");
+    console.log("Daily app collection started.");
+    console.log("Database lock acquired.");
+    console.log("==================================");
+
     try {
       console.log("Starting Apple App Store collection...");
 
@@ -109,8 +136,6 @@ export const runDailyCollection = async () => {
       console.error("Apple collection failed:", error.message);
     }
 
-    // 2. Google Play collection
-    // Apple fail hone ke bawajood yeh execute hoga.
     try {
       console.log("Starting Google Play collection...");
 
@@ -125,9 +150,27 @@ export const runDailyCollection = async () => {
     }
 
     console.log("==================================");
-    console.log("Daily app collection finished.");
+    console.log("Daily collection finished.");
     console.log("==================================");
+  } catch (error) {
+    console.error("Daily collection scheduler error:", error);
   } finally {
+    if (lockConnection) {
+      try {
+        if (lockAcquired) {
+          await lockConnection.query("SELECT pg_advisory_unlock($1)", [
+            COLLECTION_LOCK_ID,
+          ]);
+
+          console.log("Database collection lock released.");
+        }
+      } catch (error) {
+        console.error("Could not release database lock:", error);
+      } finally {
+        await sequelize.connectionManager.releaseConnection(lockConnection);
+      }
+    }
+
     isCollectionRunning = false;
   }
 };
