@@ -1,4 +1,4 @@
-import { Op } from "sequelize";
+import { Op, literal } from "sequelize";
 import { App } from "../models/index.js";
 
 const isUUID = (value) =>
@@ -10,8 +10,9 @@ const allowedSortFields = [
   "title",
   "releaseDate",
   "lastFetchedAt",
+  "rating",
+  "ratingCount",
 ];
-
 export const getApps = async (req, res) => {
   try {
     const {
@@ -20,6 +21,7 @@ export const getApps = async (req, res) => {
       country,
       category,
       appType,
+      minRating,
       sortBy = "createdAt",
       order = "DESC",
     } = req.query;
@@ -55,6 +57,23 @@ export const getApps = async (req, res) => {
       });
     }
 
+    let parsedMinRating = null;
+
+    if (minRating !== undefined) {
+      parsedMinRating = Number(minRating);
+
+      if (
+        !Number.isFinite(parsedMinRating) ||
+        parsedMinRating < 0 ||
+        parsedMinRating > 5
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "minRating must be a number between 0 and 5.",
+        });
+      }
+    }
+
     if (!allowedSortFields.includes(sortBy)) {
       return res.status(400).json({
         success: false,
@@ -71,9 +90,34 @@ export const getApps = async (req, res) => {
       });
     }
 
+    const metricCountryCondition = country
+      ? `AND "countryCode" = '${country.toUpperCase()}'`
+      : "";
+
+    const latestRating = literal(`(
+  SELECT "averageRating"
+  FROM "app_metrics"
+  WHERE "appId" = "App"."id"
+  ${metricCountryCondition}
+  ORDER BY "recordedAt" DESC
+  LIMIT 1
+)`);
+
+    const latestRatingCount = literal(`(
+  SELECT "ratingCount"
+  FROM "app_metrics"
+  WHERE "appId" = "App"."id"
+  ${metricCountryCondition}
+  ORDER BY "recordedAt" DESC
+  LIMIT 1
+)`);
+
     // Build database filters
     const where = {};
 
+    if (parsedMinRating !== null) {
+      where[Op.and] = [literal(`${latestRating.val} >= ${parsedMinRating}`)];
+    }
     if (platform) {
       where.platform = platform;
     }
@@ -126,9 +170,16 @@ export const getApps = async (req, res) => {
         "releaseDate",
         "lastFetchedAt",
         "createdAt",
+        [latestRating, "latestAverageRating"],
+        [latestRatingCount, "latestRatingCount"],
       ],
       distinct: true,
-      order: [[sortBy, sortOrder]],
+      order:
+        sortBy === "rating"
+          ? [[latestRating, sortOrder]]
+          : sortBy === "ratingCount"
+            ? [[latestRatingCount, sortOrder]]
+            : [[sortBy, sortOrder]],
       limit,
       offset,
     });
@@ -151,6 +202,7 @@ export const getApps = async (req, res) => {
         appType: appType || null,
         sortBy,
         order: sortOrder,
+        minRating: parsedMinRating,
       },
       apps: rows,
     });
