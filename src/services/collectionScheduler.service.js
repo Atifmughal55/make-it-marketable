@@ -2,6 +2,7 @@ import cron from "node-cron";
 import { collectGooglePlayRankings } from "./googlePlayRankingCollector.service.js";
 import { collectAppleAppsBatch } from "./appleCollector.service.js";
 import { collectGooglePlayApps } from "./googlePlayCollector.service.js";
+import { collectAppleRankings } from "./appleRankingCollector.service.js";
 import sequelize from "../config/database.js";
 
 // Same lock ID must be used by every instance of this application.
@@ -111,6 +112,34 @@ const collectGooglePlayRankingBatch = async () => {
   return results;
 };
 
+const collectAppleRankingBatch = async () => {
+  const chartTypes = ["free", "paid", "grossing"];
+  const results = [];
+
+  for (const countryCode of countries) {
+    for (const chartType of chartTypes) {
+      try {
+        const result = await collectAppleRankings({
+          countryCode,
+          chartType,
+          limit: 10,
+        });
+
+        results.push(result);
+      } catch (error) {
+        console.error(
+          `Apple ranking failed: ${chartType} - ${countryCode}:`,
+          error.message,
+        );
+      }
+    }
+  }
+
+  console.log(`Apple rankings completed: ${results.length}/15 successful.`);
+
+  return results;
+};
+
 export const runDailyCollection = async () => {
   if (isCollectionRunning) {
     console.log("Daily collection already running. Skipping.");
@@ -177,6 +206,20 @@ export const runDailyCollection = async () => {
       );
     } catch (error) {
       console.error("Google Play batch failed:", error.message);
+    }
+
+    // Apple App Store rankings
+    try {
+      console.log("Starting Apple App Store rankings collection...");
+
+      const appleRankingResults = await collectAppleRankingBatch();
+
+      console.log(
+        "Apple rankings completed:",
+        JSON.stringify(appleRankingResults, null, 2),
+      );
+    } catch (error) {
+      console.error("Apple rankings failed:", error.message);
     }
 
     // Google Play rankings
