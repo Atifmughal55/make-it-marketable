@@ -196,6 +196,11 @@ export const collectAppleAppsBatch = async ({
           status: "success",
         });
       } catch (error) {
+        console.error(
+          `Apple collection error: ${term} - ${countryCode}`,
+          error,
+        );
+
         await run.update({
           status: "failed",
           errorMessage: error.message,
