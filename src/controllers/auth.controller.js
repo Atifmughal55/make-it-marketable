@@ -105,7 +105,7 @@ const COOKIE = {
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",
   sameSite: "strict",
-  path: "/api/auth",
+  path: "/api/v1/auth",
 };
 
 export const refresh = async (req, res) => {
