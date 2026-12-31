@@ -8,6 +8,35 @@ import {
 
 const APPLE_SEARCH_URL = "https://itunes.apple.com/search";
 
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const retryRequest = async (requestFunction, maxAttempts = 3) => {
+  let lastError;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await requestFunction();
+    } catch (error) {
+      lastError = error;
+
+      console.error(
+        `Apple API attempt ${attempt}/${maxAttempts} failed:`,
+        error.message,
+      );
+
+      if (attempt < maxAttempts) {
+        const waitTime = 1500 * 2 ** (attempt - 1);
+
+        console.log(`Retrying after ${waitTime}ms...`);
+
+        await delay(waitTime);
+      }
+    }
+  }
+
+  throw lastError;
+};
+
 export const collectAppleApps = async ({
   term,
   countryCode = "us",
@@ -34,13 +63,18 @@ export const collectAppleApps = async ({
     limit: String(safeLimit),
   });
 
-  const response = await fetch(`${APPLE_SEARCH_URL}?${params}`);
+  const data = await retryRequest(async () => {
+    const response = await fetch(`${APPLE_SEARCH_URL}?${params}`, {
+      signal: AbortSignal.timeout(15000),
+    });
 
-  if (!response.ok) {
-    throw new Error(`Apple API error: ${response.status}`);
-  }
+    if (!response.ok) {
+      throw new Error(`Apple API error: ${response.status}`);
+    }
 
-  const data = await response.json();
+    return response.json();
+  });
+
   const results = data.results || [];
 
   let created = 0;
@@ -195,6 +229,7 @@ export const collectAppleAppsBatch = async ({
           ...result,
           status: "success",
         });
+        await delay(500);
       } catch (error) {
         console.error(
           `Apple collection error: ${term} - ${countryCode}`,

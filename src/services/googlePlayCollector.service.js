@@ -8,6 +8,35 @@ import {
   CollectionRun,
 } from "../models/index.js";
 
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const retryRequest = async (requestFunction, maxAttempts = 3) => {
+  let lastError;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await requestFunction();
+    } catch (error) {
+      lastError = error;
+
+      console.error(
+        `Request attempt ${attempt}/${maxAttempts} failed:`,
+        error.message,
+      );
+
+      if (attempt < maxAttempts) {
+        const waitTime = 1500 * 2 ** (attempt - 1);
+
+        console.log(`Retrying after ${waitTime}ms...`);
+
+        await delay(waitTime);
+      }
+    }
+  }
+
+  throw lastError;
+};
+
 export const collectGooglePlayApps = async ({
   term,
   countryCode = "US",
@@ -43,12 +72,14 @@ export const collectGooglePlayApps = async ({
   let totalFound = 0;
 
   try {
-    const searchResults = await googlePlay.search({
-      term: term.trim(),
-      num: safeLimit,
-      lang: "en",
-      country: normalizedCountry.toLowerCase(),
-    });
+    const searchResults = await retryRequest(() =>
+      googlePlay.search({
+        term: term.trim(),
+        num: safeLimit,
+        lang: "en",
+        country: normalizedCountry.toLowerCase(),
+      }),
+    );
 
     totalFound = searchResults.length;
 
@@ -61,12 +92,16 @@ export const collectGooglePlayApps = async ({
           continue;
         }
 
-        const item = await googlePlay.app({
-          appId: searchItem.appId,
-          country: normalizedCountry.toLowerCase(),
-          lang: "en",
-        });
+        const item = await retryRequest(() =>
+          googlePlay.app({
+            appId: searchItem.appId,
+            country: normalizedCountry.toLowerCase(),
+            lang: "en",
+          }),
+        );
 
+        // Next detail request se pehle 1 second wait
+        await delay(1000);
         const appData = {
           platform: "android",
           appId: String(item.appId),
