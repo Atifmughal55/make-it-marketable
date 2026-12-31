@@ -1,8 +1,114 @@
+import { Op } from "sequelize";
 import { App } from "../models/index.js";
+
+const allowedSortFields = [
+  "createdAt",
+  "title",
+  "releaseDate",
+  "lastFetchedAt",
+];
 
 export const getApps = async (req, res) => {
   try {
-    const apps = await App.findAll({
+    const {
+      search,
+      platform,
+      country,
+      category,
+      appType,
+      sortBy = "createdAt",
+      order = "DESC",
+    } = req.query;
+
+    // Pagination
+    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+    const limit = Math.min(
+      Math.max(parseInt(req.query.limit, 10) || 25, 1),
+      100,
+    );
+
+    const offset = (page - 1) * limit;
+
+    // Validate filters
+    if (platform && !["ios", "android"].includes(platform)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid platform. Use ios or android.",
+      });
+    }
+
+    if (appType && !["app", "game"].includes(appType)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid appType. Use app or game.",
+      });
+    }
+
+    if (country && !/^[A-Za-z]{2}$/.test(country)) {
+      return res.status(400).json({
+        success: false,
+        message: "Country must be a valid two-letter code.",
+      });
+    }
+
+    if (!allowedSortFields.includes(sortBy)) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid sortBy. Allowed: ${allowedSortFields.join(", ")}`,
+      });
+    }
+
+    const sortOrder = order.toUpperCase();
+
+    if (!["ASC", "DESC"].includes(sortOrder)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid order. Use ASC or DESC.",
+      });
+    }
+
+    // Build database filters
+    const where = {};
+
+    if (platform) {
+      where.platform = platform;
+    }
+
+    if (appType) {
+      where.appType = appType;
+    }
+
+    if (category) {
+      where.category = {
+        [Op.iLike]: `%${category}%`,
+      };
+    }
+
+    if (search) {
+      where[Op.or] = [
+        { title: { [Op.iLike]: `%${search}%` } },
+        { developer: { [Op.iLike]: `%${search}%` } },
+      ];
+    }
+
+    // Country availability filter
+    const include = [];
+
+    if (country) {
+      include.push({
+        association: "availabilities",
+        attributes: [],
+        where: {
+          countryCode: country.toUpperCase(),
+          isAvailable: true,
+        },
+        required: true,
+      });
+    }
+
+    const { count, rows } = await App.findAndCountAll({
+      where,
+      include,
       attributes: [
         "id",
         "platform",
@@ -15,15 +121,34 @@ export const getApps = async (req, res) => {
         "storeUrl",
         "releaseDate",
         "lastFetchedAt",
+        "createdAt",
       ],
-      order: [["createdAt", "DESC"]],
-      limit: 25,
+      distinct: true,
+      order: [[sortBy, sortOrder]],
+      limit,
+      offset,
     });
 
     res.status(200).json({
       success: true,
-      total: apps.length,
-      apps,
+      pagination: {
+        totalItems: count,
+        totalPages: Math.ceil(count / limit),
+        currentPage: page,
+        limit,
+        hasNextPage: page < Math.ceil(count / limit),
+        hasPreviousPage: page > 1,
+      },
+      filters: {
+        search: search || null,
+        platform: platform || null,
+        country: country?.toUpperCase() || null,
+        category: category || null,
+        appType: appType || null,
+        sortBy,
+        order: sortOrder,
+      },
+      apps: rows,
     });
   } catch (error) {
     console.error("Get apps error:", error);
