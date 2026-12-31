@@ -1,5 +1,5 @@
 import cron from "node-cron";
-
+import { collectGooglePlayRankings } from "./googlePlayRankingCollector.service.js";
 import { collectAppleAppsBatch } from "./appleCollector.service.js";
 import { collectGooglePlayApps } from "./googlePlayCollector.service.js";
 import sequelize from "../config/database.js";
@@ -81,6 +81,36 @@ const collectGooglePlayBatch = async () => {
   };
 };
 
+const collectGooglePlayRankingBatch = async () => {
+  const chartTypes = ["free", "paid", "grossing"];
+  const results = [];
+
+  for (const countryCode of countries) {
+    for (const chartType of chartTypes) {
+      try {
+        const result = await collectGooglePlayRankings({
+          countryCode,
+          chartType,
+          limit: 10,
+        });
+
+        results.push(result);
+      } catch (error) {
+        console.error(
+          `Ranking failed: ${chartType} - ${countryCode}:`,
+          error.message,
+        );
+      }
+    }
+  }
+
+  console.log(
+    `Google Play rankings completed: ${results.length}/15 successful.`,
+  );
+
+  return results;
+};
+
 export const runDailyCollection = async () => {
   if (isCollectionRunning) {
     console.log("Daily collection already running. Skipping.");
@@ -93,13 +123,11 @@ export const runDailyCollection = async () => {
   let lockAcquired = false;
 
   try {
-    // Get a dedicated PostgreSQL connection.
     lockConnection = await sequelize.connectionManager.getConnection({
       type: "WRITE",
       useMaster: true,
     });
 
-    // Try to acquire a database-level lock.
     const lockResult = await lockConnection.query(
       "SELECT pg_try_advisory_lock($1) AS locked",
       [COLLECTION_LOCK_ID],
@@ -119,6 +147,7 @@ export const runDailyCollection = async () => {
     console.log("Database lock acquired.");
     console.log("==================================");
 
+    // Apple App Store collection
     try {
       console.log("Starting Apple App Store collection...");
 
@@ -136,6 +165,7 @@ export const runDailyCollection = async () => {
       console.error("Apple collection failed:", error.message);
     }
 
+    // Google Play app discovery
     try {
       console.log("Starting Google Play collection...");
 
@@ -147,6 +177,20 @@ export const runDailyCollection = async () => {
       );
     } catch (error) {
       console.error("Google Play batch failed:", error.message);
+    }
+
+    // Google Play rankings
+    try {
+      console.log("Starting Google Play rankings collection...");
+
+      const rankingResults = await collectGooglePlayRankingBatch();
+
+      console.log(
+        "Google Play rankings completed:",
+        JSON.stringify(rankingResults, null, 2),
+      );
+    } catch (error) {
+      console.error("Google Play rankings failed:", error.message);
     }
 
     console.log("==================================");
