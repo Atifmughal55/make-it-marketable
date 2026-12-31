@@ -1,6 +1,10 @@
 import { Op } from "sequelize";
 import { App } from "../models/index.js";
 
+const isUUID = (value) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+    value,
+  );
 const allowedSortFields = [
   "createdAt",
   "title",
@@ -156,6 +160,95 @@ export const getApps = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Failed to fetch apps.",
+    });
+  }
+};
+
+export const getAppById = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const app = await App.findOne({
+      where: isUUID(id) ? { id } : { appId: id },
+      attributes: [
+        "id",
+        "platform",
+        "appId",
+        "appType",
+        "title",
+        "developer",
+        "developerId",
+        "category",
+        "description",
+        "iconUrl",
+        "storeUrl",
+        "websiteUrl",
+        "privacyPolicyUrl",
+        "contentRating",
+        "releaseDate",
+        "lastFetchedAt",
+        "isAvailable",
+        "createdAt",
+        "updatedAt",
+      ],
+
+      include: [
+        {
+          association: "availabilities",
+          include: [
+            {
+              association: "country",
+              attributes: ["code", "name", "currencyCode"],
+            },
+          ],
+        },
+        {
+          association: "metrics",
+          separate: true,
+          limit: 30,
+          order: [["recordedAt", "DESC"]],
+          include: [
+            {
+              association: "country",
+              attributes: ["code", "name", "currencyCode"],
+            },
+          ],
+        },
+        {
+          association: "rankings",
+          separate: true,
+          limit: 50,
+          order: [
+            ["recordedAt", "DESC"],
+            ["rank", "ASC"],
+          ],
+          include: [
+            {
+              association: "country",
+              attributes: ["code", "name"],
+            },
+          ],
+        },
+      ],
+    });
+
+    if (!app) {
+      return res.status(404).json({
+        success: false,
+        message: "App not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      app,
+    });
+  } catch (error) {
+    console.error("Get app details error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch app details.",
     });
   }
 };
