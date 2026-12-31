@@ -765,3 +765,142 @@ export const getAppGrowth = async (req, res) => {
     });
   }
 };
+
+export const compareApps = async (req, res) => {
+  try {
+    const { ids, country } = req.query;
+
+    if (!ids || typeof ids !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide app IDs.",
+      });
+    }
+
+    const appIds = [
+      ...new Set(
+        ids
+          .split(",")
+          .map((id) => id.trim())
+          .filter(Boolean),
+      ),
+    ];
+
+    if (appIds.length < 2 || appIds.length > 5) {
+      return res.status(400).json({
+        success: false,
+        message: "You must compare between 2 and 5 apps.",
+      });
+    }
+
+    if (country && !/^[A-Za-z]{2}$/.test(country)) {
+      return res.status(400).json({
+        success: false,
+        message: "Country must be a valid 2-letter country code.",
+      });
+    }
+
+    const apps = await Promise.all(
+      appIds.map((appId) => {
+        const isUUID =
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+            appId,
+          );
+
+        return App.findOne({
+          where: isUUID ? { id: appId } : { appId },
+          attributes: [
+            "id",
+            "platform",
+            "appId",
+            "appType",
+            "title",
+            "developer",
+            "developerId",
+            "category",
+            "iconUrl",
+            "storeUrl",
+            "releaseDate",
+            "isAvailable",
+          ],
+          include: [
+            {
+              association: "metrics",
+              separate: true,
+              where: country
+                ? { countryCode: country.toUpperCase() }
+                : undefined,
+              attributes: [
+                "countryCode",
+                "averageRating",
+                "ratingCount",
+                "reviewCount",
+                "installs",
+                "downloadsEstimate",
+                "estimatedRevenue",
+                "currency",
+                "recordedAt",
+              ],
+              order: [["recordedAt", "DESC"]],
+              limit: 200,
+            },
+          ],
+        });
+      }),
+    );
+
+    const missingApps = apps
+      .map((app, index) => (app ? null : appIds[index]))
+      .filter(Boolean);
+
+    if (missingApps.length > 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Some apps were not found.",
+        missingApps,
+      });
+    }
+
+    const comparison = apps.map((app) => {
+      const countryMetrics = {};
+
+      // Latest metric for each country
+      for (const metric of app.metrics || []) {
+        if (!countryMetrics[metric.countryCode]) {
+          countryMetrics[metric.countryCode] = metric;
+        }
+      }
+
+      return {
+        id: app.id,
+        appId: app.appId,
+        platform: app.platform,
+        appType: app.appType,
+        title: app.title,
+        developer: app.developer,
+        developerId: app.developerId,
+        category: app.category,
+        iconUrl: app.iconUrl,
+        storeUrl: app.storeUrl,
+        releaseDate: app.releaseDate,
+        isAvailable: app.isAvailable,
+        latestMetricsByCountry: countryMetrics,
+      };
+    });
+
+    return res.status(200).json({
+      success: true,
+      totalApps: comparison.length,
+      countryFilter: country ? country.toUpperCase() : null,
+      comparison,
+    });
+  } catch (error) {
+    console.error("App comparison error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to compare apps.",
+      error: error.message,
+    });
+  }
+};
