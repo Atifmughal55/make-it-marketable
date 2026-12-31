@@ -1,5 +1,6 @@
 import {
   App,
+  AppMetric,
   AppAvailability,
   Country,
   CollectionRun,
@@ -46,12 +47,15 @@ export const collectAppleApps = async ({
   let updated = 0;
   let skipped = 0;
 
+  const today = new Date().toISOString().slice(0, 10);
+
   for (const item of results) {
     if (!item.trackId) {
       skipped++;
       continue;
     }
 
+    // 1. Prepare app data
     const appData = {
       platform: "ios",
       appId: String(item.trackId),
@@ -70,6 +74,7 @@ export const collectAppleApps = async ({
       isAvailable: true,
     };
 
+    // 2. Find or create app
     let app = await App.findOne({
       where: {
         platform: "ios",
@@ -85,6 +90,7 @@ export const collectAppleApps = async ({
       created++;
     }
 
+    // 3. Save country availability
     const availability = await AppAvailability.findOne({
       where: {
         appId: app.id,
@@ -109,6 +115,36 @@ export const collectAppleApps = async ({
         lastSeenAt: new Date(),
         isAvailable: true,
       });
+    }
+
+    // 4. Save daily metrics
+    const metricData = {
+      appId: app.id,
+      countryCode: normalizedCountry,
+      averageRating:
+        item.averageUserRating != null ? item.averageUserRating : null,
+      ratingCount:
+        item.userRatingCount != null ? String(item.userRatingCount) : null,
+      reviewCount: null,
+      installs: null,
+      downloadsEstimate: null,
+      estimatedRevenue: null,
+      currency: country.currencyCode || "USD",
+      recordedAt: today,
+    };
+
+    const existingMetric = await AppMetric.findOne({
+      where: {
+        appId: app.id,
+        countryCode: normalizedCountry,
+        recordedAt: today,
+      },
+    });
+
+    if (existingMetric) {
+      await existingMetric.update(metricData);
+    } else {
+      await AppMetric.create(metricData);
     }
   }
 
