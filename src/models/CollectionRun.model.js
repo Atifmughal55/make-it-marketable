@@ -22,7 +22,7 @@ const CollectionRun = sequelize.define(
 
     searchTerm: {
       type: DataTypes.STRING(255),
-      allowNull: false,
+      allowNull: true,
     },
 
     status: {
@@ -42,10 +42,7 @@ const CollectionRun = sequelize.define(
       allowNull: false,
       defaultValue: 0,
     },
-    searchTerm: {
-      type: DataTypes.STRING(255),
-      allowNull: true,
-    },
+
     totalUpdated: {
       type: DataTypes.INTEGER,
       allowNull: false,
@@ -53,6 +50,12 @@ const CollectionRun = sequelize.define(
     },
 
     totalSkipped: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+    },
+
+    totalFailed: {
       type: DataTypes.INTEGER,
       allowNull: false,
       defaultValue: 0,
