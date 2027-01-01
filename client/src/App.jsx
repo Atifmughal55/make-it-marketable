@@ -1,13 +1,24 @@
-import ThemeSwitcher from "./components/ThemeSwitcher";
+import SearchExpand from "./components/ui/SearchExpand";
+import MagneticButton from "./components/ui/MagneticButton";
 
 function App() {
+  const handleSearch = (query) => {
+    console.log("Search:", query);
+  };
+
   return (
-    <div style={{ minHeight: "100vh", padding: "40px" }}>
-      <ThemeSwitcher />
+    <div style={{ padding: "40px" }}>
+      <h1>Make It Marketable</h1>
 
-      <h1 style={{ marginTop: "40px" }}>Make It Marketable</h1>
+      <h3 style={{ marginTop: "40px" }}>Search Expand</h3>
 
-      <p>Discover opportunities. Build what sells.</p>
+      <SearchExpand placeholder="Search apps..." onSearch={handleSearch} />
+
+      <h3 style={{ marginTop: "40px" }}>Magnetic Button</h3>
+
+      <MagneticButton onClick={() => alert("Button clicked!")}>
+        Explore Apps
+      </MagneticButton>
     </div>
   );
 }

@@ -50,3 +50,92 @@ body {
   background: var(--accent);
   color: white;
 }
+
+/* Search Expand */
+
+.search-expand {
+  display: flex;
+  align-items: center;
+  width: 48px;
+  height: 46px;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-card);
+  transition:
+    width 0.35s ease,
+    border-color 0.3s ease;
+}
+
+.search-expand.expanded {
+  width: 280px;
+  border-color: var(--accent);
+}
+
+.search-icon,
+.search-close {
+  flex-shrink: 0;
+  width: 46px;
+  height: 44px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 25px;
+  cursor: pointer;
+}
+
+.search-expand input {
+  width: 100%;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.search-expand input::placeholder {
+  color: var(--text-secondary);
+}
+
+.search-close {
+  font-size: 22px;
+}
+
+/* Magnetic Button */
+
+.magnetic-button {
+  position: relative;
+  padding: 13px 25px;
+  border: none;
+  border-radius: 10px;
+  background: var(--accent);
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease;
+  will-change: transform;
+}
+
+.magnetic-button:hover {
+  box-shadow: 0 8px 25px rgba(99, 91, 255, 0.25);
+}
+
+.magnetic-button:active {
+  transform: scale(0.96) !important;
+}
+
+.magnetic-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-expand,
+  .magnetic-button {
+    transition: none;
+  }
+}
