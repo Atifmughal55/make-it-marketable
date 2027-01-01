@@ -3,6 +3,8 @@ import Skeleton, { SkeletonCard } from "./components/ui/Skeleton";
 import Tabs from "./components/ui/Tabs";
 import Toggle from "./components/ui/Toggle";
 import OriginMenu from "./components/ui/OriginMenu";
+import ProgressButton from "./components/ui/ProgressButton";
+
 function App() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("all");
@@ -68,6 +70,15 @@ function App() {
         ]}
         onSelect={(value) => console.log("Selected:", value)}
       />
+
+      <h3 style={{ margin: "40px 0 15px" }}>Button to Progress</h3>
+
+      <ProgressButton
+        duration={2500}
+        onComplete={() => console.log("Analysis completed!")}
+      >
+        Start Analysis
+      </ProgressButton>
     </div>
   );
 }
