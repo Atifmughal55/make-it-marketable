@@ -41,3 +41,18 @@ export const sendVerificationEmail = async (user) => {
     text: `Verify your Make it Marketable account (link expires in 24 hours):\n${link}`,
   });
 };
+
+export const sendResetEmail = async (user) => {
+  const token = crypto.randomBytes(32).toString("hex");
+  await user.update({
+    resetTokenHash: hashToken(token),
+    resetTokenExpiresAt: new Date(Date.now() + 30 * 60 * 1000),
+  });
+
+  const link = `${process.env.APP_URL}/api/v1/auth/reset-password?token=${token}`;
+  await sendEmail({
+    to: user.email,
+    subject: "Reset your password",
+    text: `Reset your password (link expires in 30 minutes):\n${link}\n\nIf you did not ask for this, ignore this email.`,
+  });
+};

@@ -1,8 +1,13 @@
+import { Op } from "sequelize";
 import { User } from "../models/index.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
-import { sendVerificationEmail } from "../services/email.service.js";
+import {
+  hashToken,
+  sendVerificationEmail,
+  sendResetEmail,
+} from "../services/email.service.js";
 
 export const register = async (req, res) => {
   // Sirf yeh 3 fields lo, "role" user se kabhi nahi lena
@@ -161,4 +166,76 @@ export const logout = async (req, res) => {
   });
   res.clearCookie("refreshToken", COOKIE);
   return res.json({ message: "Logged out" });
+};
+
+// ===== Forgot / Reset password =====
+const isToken = (value) =>
+  typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+
+export const forgotPassword = async (req, res) => {
+  const { email } = req.body || {};
+  if (typeof email !== "string") {
+    return res.status(400).json({ message: "Email is required" });
+  }
+
+  const user = await User.unscoped().findOne({
+    where: { email: email.trim().toLowerCase(), isActive: true },
+  });
+  // await nahi: response se pata na chale ke email registered hai ya nahi
+  if (user) {
+    sendResetEmail(user).catch((error) =>
+      console.error("Reset email failed:", error.message),
+    );
+  }
+  res.json({
+    message: "If that email is registered, a reset link has been sent.",
+  });
+};
+
+export const showReset = (req, res) => {
+  if (!isToken(req.query.token)) return res.status(400).send("Invalid link.");
+  res.send(`<form method="post" action="?token=${req.query.token}">
+    <input type="password" name="password" placeholder="New password (10+ characters)"
+      minlength="10" maxlength="72" required>
+    <button>Change password</button></form>`);
+};
+
+export const resetPassword = async (req, res) => {
+  const { token } = req.query;
+  const { password } = req.body || {};
+
+  if (
+    typeof password !== "string" ||
+    password.length < 10 ||
+    Buffer.byteLength(password) > 72
+  ) {
+    return res
+      .status(400)
+      .json({ message: "Password must be 10 to 72 characters" });
+  }
+
+  const user =
+    isToken(token) &&
+    (await User.unscoped().findOne({
+      where: {
+        resetTokenHash: hashToken(token),
+        resetTokenExpiresAt: { [Op.gt]: new Date() },
+        isActive: true,
+      },
+    }));
+  if (!user) {
+    return res.status(400).json({ message: "Link is invalid or expired." });
+  }
+
+  await user.update({
+    password,
+    resetTokenHash: null,
+    resetTokenExpiresAt: null,
+    refreshTokenHash: null,
+    tokenVersion: user.tokenVersion + 1, // purane sessions khatam
+    failedLoginAttempts: 0,
+    lockedUntil: null,
+    isEmailVerified: true, // link isi inbox mein gaya tha
+  });
+  res.json({ message: "Password changed. Please log in." });
 };

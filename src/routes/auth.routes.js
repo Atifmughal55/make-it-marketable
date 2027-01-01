@@ -1,12 +1,19 @@
-import { Router } from "express";
+import express, { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import {
   register,
   login,
   refresh,
   logout,
+  forgotPassword,
+  showReset,
+  resetPassword,
 } from "../controllers/auth.controller.js";
-import { protect } from "../middleware/auth.middleware.js";
+import {
+  showVerify,
+  confirmVerify,
+  resendVerify,
+} from "../controllers/verify.controller.js";
 import {
   googleStart,
   googleCallback,
@@ -15,11 +22,7 @@ import {
   facebookStart,
   facebookCallback,
 } from "../controllers/facebook.controller.js";
-import {
-  showVerify,
-  confirmVerify,
-  resendVerify,
-} from "../controllers/verify.controller.js";
+import { protect } from "../middleware/auth.middleware.js";
 
 const router = Router();
 
@@ -35,6 +38,15 @@ router.get("/me", protect, (req, res) => res.json({ user: req.user }));
 router.get("/verify-email", authLimit, showVerify);
 router.post("/verify-email", authLimit, confirmVerify);
 router.post("/resend-verification", authLimit, protect, resendVerify);
+
+router.post("/forgot-password", authLimit, forgotPassword);
+router.get("/reset-password", authLimit, showReset);
+router.post(
+  "/reset-password",
+  authLimit,
+  express.urlencoded({ extended: false }),
+  resetPassword,
+);
 
 router.get("/google", authLimit, googleStart);
 router.get("/google/callback", authLimit, googleCallback);
