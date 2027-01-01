@@ -1,0 +1,115 @@
+import { Op } from "sequelize";
+import validator from "validator";
+import { App, CollectionRun, Country, User } from "../models/index.js";
+import { runDailyCollection } from "../services/collectionScheduler.service.js";
+
+export const getStats = async (req, res) => {
+  const [users, apps, android, ios, lastRun] = await Promise.all([
+    User.count(),
+    App.count(),
+    App.count({ where: { platform: "android" } }),
+    App.count({ where: { platform: "ios" } }),
+    CollectionRun.findOne({ order: [["startedAt", "DESC"]] }),
+  ]);
+  res.json({ success: true, stats: { users, apps, android, ios, lastRun } });
+};
+
+export const getUsers = async (req, res) => {
+  const search = typeof req.query.search === "string" ? req.query.search : "";
+  const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+
+  const { count, rows } = await User.findAndCountAll({
+    where: search
+      ? {
+          [Op.or]: [
+            { name: { [Op.iLike]: `%${search}%` } },
+            { email: { [Op.iLike]: `%${search}%` } },
+          ],
+        }
+      : {},
+    order: [["createdAt", "DESC"]],
+    limit: 25,
+    offset: (page - 1) * 25,
+  });
+
+  res.json({ success: true, total: count, page, users: rows });
+};
+
+export const updateUser = async (req, res) => {
+  const { id } = req.params;
+  const { role, isActive } = req.body || {};
+  const fail = (status, message) =>
+    res.status(status).json({ success: false, message });
+
+  if (!validator.isUUID(id)) return fail(400, "Invalid user id.");
+  // Admin khud ko lock na kar de
+  if (id === req.user.id)
+    return fail(400, "You cannot change your own account.");
+  if (role !== undefined && !["user", "admin"].includes(role))
+    return fail(400, "Invalid role.");
+  if (isActive !== undefined && typeof isActive !== "boolean")
+    return fail(400, "isActive must be true or false.");
+
+  const user = await User.findByPk(id);
+  if (!user) return fail(404, "User not found.");
+
+  await user.update(
+    { role, isActive },
+    { fields: ["role", "isActive"].filter((f) => req.body[f] !== undefined) },
+  );
+  res.json({ success: true, user });
+};
+
+const notFound = (res, what) =>
+  res.status(404).json({ success: false, message: `${what} not found.` });
+
+const badRequest = (res, message) =>
+  res.status(400).json({ success: false, message });
+
+export const updateApp = async (req, res) => {
+  if (!validator.isUUID(req.params.id))
+    return badRequest(res, "Invalid app id.");
+  const app = await App.findByPk(req.params.id);
+  if (!app) return notFound(res, "App");
+
+  const allowed = ["title", "developer", "category", "appType", "isAvailable"];
+  const fields = allowed.filter((key) => req.body?.[key] !== undefined);
+  if (!fields.length) return badRequest(res, "Nothing to update.");
+  if (
+    fields.includes("appType") &&
+    !["app", "game"].includes(req.body.appType)
+  ) {
+    return badRequest(res, "Invalid appType.");
+  }
+
+  await app.update(req.body, { fields });
+  res.json({ success: true, app });
+};
+
+export const deleteApp = async (req, res) => {
+  if (!validator.isUUID(req.params.id))
+    return badRequest(res, "Invalid app id.");
+  const app = await App.findByPk(req.params.id);
+  if (!app) return notFound(res, "App");
+
+  await app.destroy(); // metrics, rankings aur availability bhi delete hongi
+  res.json({ success: true, message: "App deleted." });
+};
+
+export const getRuns = async (req, res) => {
+  const runs = await CollectionRun.findAll({
+    order: [["startedAt", "DESC"]],
+    limit: 50,
+  });
+  res.json({ success: true, runs });
+};
+
+export const startCollection = (req, res) => {
+  runDailyCollection(); // background mein chalegi
+  res.status(202).json({ success: true, message: "Collection requested." });
+};
+
+export const getCountries = async (req, res) => {
+  const countries = await Country.findAll({ order: [["name", "ASC"]] });
+  res.json({ success: true, countries });
+};
