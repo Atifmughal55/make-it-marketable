@@ -130,9 +130,7 @@ export const googleCallback = async (req, res) => {
 
     res.redirect(process.env.FRONTEND_URL || "http://localhost:5173");
   } catch (error) {
-    return res.status(500).json({
-      message: "Google login failed",
-      error: error.message,
-    });
+    console.error("GOOGLE CALLBACK ERROR:", error.message);
+    return res.status(500).json({ message: "Google login failed" });
   }
 };

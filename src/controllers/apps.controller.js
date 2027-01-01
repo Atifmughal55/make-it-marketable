@@ -1,5 +1,5 @@
 import { Op, literal } from "sequelize";
-import { App } from "../models/index.js";
+import { App, AppRanking } from "../models/index.js";
 
 const isUUID = (value) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
@@ -15,6 +15,17 @@ const allowedSortFields = [
 ];
 export const getApps = async (req, res) => {
   try {
+    // Har query parameter sirf ek dafa aana chahiye
+    const repeated = Object.keys(req.query).find(
+      (key) => typeof req.query[key] !== "string",
+    );
+
+    if (repeated) {
+      return res.status(400).json({
+        success: false,
+        message: `Query parameter "${repeated}" must be provided only once.`,
+      });
+    }
     const {
       search,
       platform,
@@ -767,7 +778,6 @@ export const getAppGrowth = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to calculate app growth.",
-      error: error.message,
     });
   }
 };
@@ -906,7 +916,62 @@ export const compareApps = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to compare apps.",
-      error: error.message,
     });
   }
+};
+
+export const getRankings = async (req, res) => {
+  const { country = "US", platform = "ios", chartType = "free" } = req.query;
+
+  if (
+    typeof country !== "string" ||
+    !/^[A-Za-z]{2}$/.test(country) ||
+    !["ios", "android"].includes(platform) ||
+    !["free", "paid", "grossing"].includes(chartType)
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid country, platform or chartType.",
+    });
+  }
+
+  const where = { countryCode: country.toUpperCase(), chartType };
+  const include = {
+    association: "app",
+    where: { platform },
+    attributes: [
+      "id",
+      "appId",
+      "platform",
+      "title",
+      "developer",
+      "category",
+      "iconUrl",
+    ],
+  };
+
+  // Sab se naya din jis ka data mojood hai
+  const latest = await AppRanking.findOne({
+    where,
+    include,
+    order: [["recordedAt", "DESC"]],
+  });
+
+  const rankings = latest
+    ? await AppRanking.findAll({
+        where: { ...where, recordedAt: latest.recordedAt },
+        include,
+        attributes: ["rank"],
+        order: [["rank", "ASC"]],
+      })
+    : [];
+
+  res.json({
+    success: true,
+    country: where.countryCode,
+    platform,
+    chartType,
+    recordedAt: latest?.recordedAt ?? null,
+    rankings,
+  });
 };

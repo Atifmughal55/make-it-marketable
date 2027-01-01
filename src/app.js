@@ -15,4 +15,27 @@ app.get("/api/health", (req, res) => {
   res.json({ ok: true });
 });
 
+// Jo route mojood nahi
+app.use((req, res) => {
+  res.status(404).json({ success: false, message: "Route not found." });
+});
+
+// Saari unhandled errors yahan aayengi
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+
+  const status = err.status || err.statusCode || 500;
+  if (status >= 500) console.error(err);
+
+  res.status(status).json({
+    success: false,
+    message:
+      err.type === "entity.parse.failed"
+        ? "Invalid JSON body."
+        : status >= 500
+          ? "Something went wrong."
+          : "Bad request.",
+  });
+});
+
 export default app;
