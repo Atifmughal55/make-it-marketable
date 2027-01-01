@@ -579,3 +579,61 @@ body {
     transition: none;
   }
 }
+
+/* Liquid Heart */
+
+.liquid-heart {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border: none;
+  border-radius: 50%;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    transform 250ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    color 200ms ease;
+}
+
+.liquid-heart:hover {
+  transform: scale(1.12);
+}
+
+.liquid-heart:active {
+  transform: scale(0.82);
+}
+
+.liquid-heart.liked {
+  color: #f04470;
+  animation: heart-pop 450ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.liquid-heart.liked svg {
+  filter: drop-shadow(0 3px 8px rgba(240, 68, 112, 0.3));
+}
+
+@keyframes heart-pop {
+  0% {
+    transform: scale(0.7);
+  }
+  45% {
+    transform: scale(1.35);
+  }
+  70% {
+    transform: scale(0.9);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liquid-heart,
+  .liquid-heart.liked {
+    animation: none;
+    transition: none;
+  }
+}

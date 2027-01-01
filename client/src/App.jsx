@@ -6,6 +6,7 @@ import OriginMenu from "./components/ui/OriginMenu";
 import ProgressButton from "./components/ui/ProgressButton";
 import VelocityTilt from "./components/ui/VelocityTilt";
 import HoldToConfirm from "./components/ui/HoldToConfirm";
+import LiquidHeart from "./components/ui/LiquidHeart";
 
 function App() {
   const [loading, setLoading] = useState(true);
@@ -111,6 +112,10 @@ function App() {
       >
         Delete Account
       </HoldToConfirm>
+
+      <h3 style={{ margin: "40px 0 15px" }}>Liquid Heart</h3>
+
+      <LiquidHeart />
     </div>
   );
 }
