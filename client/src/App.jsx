@@ -4,6 +4,7 @@ import Tabs from "./components/ui/Tabs";
 import Toggle from "./components/ui/Toggle";
 import OriginMenu from "./components/ui/OriginMenu";
 import ProgressButton from "./components/ui/ProgressButton";
+import VelocityTilt from "./components/ui/VelocityTilt";
 
 function App() {
   const [loading, setLoading] = useState(true);
@@ -79,6 +80,27 @@ function App() {
       >
         Start Analysis
       </ProgressButton>
+
+      <h3 style={{ margin: "40px 0 15px" }}>Velocity Tilt</h3>
+
+      <VelocityTilt>
+        <div
+          style={{
+            width: "300px",
+            minHeight: "170px",
+            padding: "25px",
+            borderRadius: "16px",
+            background: "var(--bg-card)",
+            border: "1px solid var(--border-color)",
+            color: "var(--text-primary)",
+            boxShadow: "0 12px 30px rgba(0,0,0,0.08)",
+          }}
+        >
+          <h2>Popular App</h2>
+          <p>Move your mouse over this card.</p>
+          <strong style={{ color: "var(--accent)" }}>4.8 ★ Rating</strong>
+        </div>
+      </VelocityTilt>
     </div>
   );
 }

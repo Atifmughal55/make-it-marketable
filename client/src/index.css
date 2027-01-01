@@ -504,3 +504,25 @@ body {
     transition: none;
   }
 }
+
+/* Velocity Tilt */
+.velocity-tilt {
+  transform: perspective(900px) rotateX(var(--tilt-x, 0deg))
+    rotateY(var(--tilt-y, 0deg)) scale(calc(1 + var(--tilt-speed, 0) * 0.015));
+
+  transform-style: preserve-3d;
+  transition: transform 180ms ease-out;
+  will-change: transform;
+  border-radius: 16px;
+}
+
+.velocity-tilt:hover {
+  transition: transform 80ms linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .velocity-tilt,
+  .velocity-tilt:hover {
+    transition: none;
+  }
+}
