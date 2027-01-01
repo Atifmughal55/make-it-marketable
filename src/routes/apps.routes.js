@@ -8,6 +8,7 @@ import {
   compareApps,
   getRankings,
 } from "../controllers/apps.controller.js";
+import { protect } from "../middleware/auth.middleware.js";
 
 const router = express.Router();
 const appsLimit = rateLimit({
@@ -19,6 +20,7 @@ const appsLimit = rateLimit({
 });
 
 router.use(appsLimit);
+router.use(protect);
 
 router.get("/", getApps);
 router.get("/compare", compareApps);
