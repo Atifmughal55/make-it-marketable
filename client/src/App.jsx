@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
 import Skeleton, { SkeletonCard } from "./components/ui/Skeleton";
 import Tabs from "./components/ui/Tabs";
-
+import Toggle from "./components/ui/Toggle";
+import OriginMenu from "./components/ui/OriginMenu";
 function App() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("all");
-
+  const [notifications, setNotifications] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => {
       setLoading(false);
@@ -46,6 +47,27 @@ function App() {
       />
 
       <p style={{ marginTop: "15px" }}>Selected tab: {activeTab}</p>
+
+      <h3 style={{ margin: "40px 0 15px" }}>Toggle Squash</h3>
+
+      <Toggle
+        checked={notifications}
+        onChange={setNotifications}
+        label="Enable notifications"
+      />
+
+      <p>Notifications: {notifications ? "ON" : "OFF"}</p>
+
+      <h3 style={{ margin: "40px 0 15px" }}>Origin-Aware Menu</h3>
+
+      <OriginMenu
+        items={[
+          { label: "View Details", value: "details", icon: "↗" },
+          { label: "Edit App", value: "edit", icon: "✎" },
+          { label: "Delete App", value: "delete", icon: "⌫" },
+        ]}
+        onSelect={(value) => console.log("Selected:", value)}
+      />
     </div>
   );
 }
