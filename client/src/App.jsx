@@ -5,6 +5,7 @@ import Toggle from "./components/ui/Toggle";
 import OriginMenu from "./components/ui/OriginMenu";
 import ProgressButton from "./components/ui/ProgressButton";
 import VelocityTilt from "./components/ui/VelocityTilt";
+import HoldToConfirm from "./components/ui/HoldToConfirm";
 
 function App() {
   const [loading, setLoading] = useState(true);
@@ -101,6 +102,15 @@ function App() {
           <strong style={{ color: "var(--accent)" }}>4.8 ★ Rating</strong>
         </div>
       </VelocityTilt>
+
+      <h3 style={{ margin: "40px 0 15px" }}>Hold to Confirm</h3>
+
+      <HoldToConfirm
+        duration={1500}
+        onConfirm={() => alert("Action Confirmed!")}
+      >
+        Delete Account
+      </HoldToConfirm>
     </div>
   );
 }
