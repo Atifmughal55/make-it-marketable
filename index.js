@@ -12,10 +12,6 @@ const startServer = async () => {
     await sequelize.authenticate();
     console.log("Database connected successfully.");
 
-    // Jo tables mojood nahi, unhein models se banao
-    await sequelize.sync();
-    console.log("Database tables synchronized successfully.");
-
     const httpServer = http.createServer(app);
     httpServer.listen(PORT, () => {
       console.log(`Server running at http://localhost:${PORT}`);
