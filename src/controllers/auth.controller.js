@@ -2,6 +2,7 @@ import { User } from "../models/index.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
+import { sendVerificationEmail } from "../services/email.service.js";
 
 export const register = async (req, res) => {
   // Sirf yeh 3 fields lo, "role" user se kabhi nahi lena
@@ -26,6 +27,12 @@ export const register = async (req, res) => {
 
   try {
     const user = await User.create({ name: name.trim(), email, password });
+
+    // Email fail ho to bhi account ban jaye; user resend kar sakta hai
+    await sendVerificationEmail(user).catch((error) =>
+      console.error("Verification email failed:", error.message),
+    );
+
     return res.status(201).json({ user }); // toJSON secrets hata deta hai
   } catch (error) {
     if (error.name === "SequelizeUniqueConstraintError") {

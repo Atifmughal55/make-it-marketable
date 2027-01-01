@@ -9,6 +9,8 @@ const SECRET_FIELDS = [
   "tokenVersion",
   "resetTokenHash",
   "resetTokenExpiresAt",
+  "verifyTokenHash",
+  "verifyTokenExpiresAt",
   "failedLoginAttempts",
   "lockedUntil",
   "googleId",
@@ -61,7 +63,7 @@ const User = sequelize.define(
     lockedUntil: DataTypes.DATE,
     lastLoginAt: DataTypes.DATE,
 
-    // Sessions aur password reset (tokens sirf hash ho kar save honge)
+    // Sessions, password reset aur email verification (tokens sirf hash)
     tokenVersion: {
       type: DataTypes.INTEGER,
       allowNull: false,
@@ -70,6 +72,8 @@ const User = sequelize.define(
     refreshTokenHash: DataTypes.STRING,
     resetTokenHash: DataTypes.STRING,
     resetTokenExpiresAt: DataTypes.DATE,
+    verifyTokenHash: DataTypes.STRING,
+    verifyTokenExpiresAt: DataTypes.DATE,
     googleId: { type: DataTypes.STRING, unique: true },
     facebookId: { type: DataTypes.STRING, unique: true },
   },

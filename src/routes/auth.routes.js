@@ -15,6 +15,11 @@ import {
   facebookStart,
   facebookCallback,
 } from "../controllers/facebook.controller.js";
+import {
+  showVerify,
+  confirmVerify,
+  resendVerify,
+} from "../controllers/verify.controller.js";
 
 const router = Router();
 
@@ -26,6 +31,10 @@ router.post("/login", authLimit, login);
 router.post("/refresh", refresh);
 router.post("/logout", protect, logout);
 router.get("/me", protect, (req, res) => res.json({ user: req.user }));
+
+router.get("/verify-email", authLimit, showVerify);
+router.post("/verify-email", authLimit, confirmVerify);
+router.post("/resend-verification", authLimit, protect, resendVerify);
 
 router.get("/google", authLimit, googleStart);
 router.get("/google/callback", authLimit, googleCallback);
