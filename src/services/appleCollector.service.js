@@ -80,6 +80,7 @@ export const collectAppleApps = async ({
   let created = 0;
   let updated = 0;
   let skipped = 0;
+  let failed = 0;
 
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Karachi",
@@ -94,96 +95,103 @@ export const collectAppleApps = async ({
       continue;
     }
 
-    // 1. Prepare app data
-    const appData = {
-      platform: "ios",
-      appId: String(item.trackId),
-      appType: "app",
-      title: item.trackName || "Unknown App",
-      developer: item.sellerName || item.artistName || null,
-      developerId: item.artistId ? String(item.artistId) : null,
-      category: item.primaryGenreName || null,
-      description: item.description || null,
-      iconUrl: item.artworkUrl512 || item.artworkUrl100 || null,
-      storeUrl: item.trackViewUrl || null,
-      websiteUrl: item.sellerUrl || null,
-      contentRating: item.contentAdvisoryRating || null,
-      releaseDate: item.releaseDate ? item.releaseDate.substring(0, 10) : null,
-      lastFetchedAt: new Date(),
-      isAvailable: true,
-    };
-
-    // 2. Find or create app
-    let app = await App.findOne({
-      where: {
+    try {
+      // 1. Prepare app data
+      const appData = {
         platform: "ios",
         appId: String(item.trackId),
-      },
-    });
-
-    if (app) {
-      await app.update(appData);
-      updated++;
-    } else {
-      app = await App.create(appData);
-      created++;
-    }
-
-    // 3. Save country availability
-    const availability = await AppAvailability.findOne({
-      where: {
-        appId: app.id,
-        countryCode: normalizedCountry,
-      },
-    });
-
-    if (availability) {
-      await availability.update({
-        source: "apple_search_api",
+        appType: item.primaryGenreName === "Games" ? "game" : "app",
+        title: item.trackName || "Unknown App",
+        developer: item.sellerName || item.artistName || null,
+        developerId: item.artistId ? String(item.artistId) : null,
+        category: item.primaryGenreName || null,
+        description: item.description || null,
+        iconUrl: item.artworkUrl512 || item.artworkUrl100 || null,
         storeUrl: item.trackViewUrl || null,
-        lastSeenAt: new Date(),
+        websiteUrl: item.sellerUrl || null,
+        contentRating: item.contentAdvisoryRating || null,
+        releaseDate: item.releaseDate
+          ? item.releaseDate.substring(0, 10)
+          : null,
+        lastFetchedAt: new Date(),
         isAvailable: true,
+      };
+
+      // 2. Find or create app
+      let app = await App.findOne({
+        where: {
+          platform: "ios",
+          appId: String(item.trackId),
+        },
       });
-    } else {
-      await AppAvailability.create({
+
+      if (app) {
+        await app.update(appData);
+        updated++;
+      } else {
+        app = await App.create(appData);
+        created++;
+      }
+
+      // 3. Save country availability
+      const availability = await AppAvailability.findOne({
+        where: {
+          appId: app.id,
+          countryCode: normalizedCountry,
+        },
+      });
+
+      if (availability) {
+        await availability.update({
+          source: "apple_search_api",
+          storeUrl: item.trackViewUrl || null,
+          lastSeenAt: new Date(),
+          isAvailable: true,
+        });
+      } else {
+        await AppAvailability.create({
+          appId: app.id,
+          countryCode: normalizedCountry,
+          source: "apple_search_api",
+          storeUrl: item.trackViewUrl || null,
+          firstSeenAt: new Date(),
+          lastSeenAt: new Date(),
+          isAvailable: true,
+        });
+      }
+
+      // 4. Save daily metrics
+      const metricData = {
         appId: app.id,
         countryCode: normalizedCountry,
-        source: "apple_search_api",
-        storeUrl: item.trackViewUrl || null,
-        firstSeenAt: new Date(),
-        lastSeenAt: new Date(),
-        isAvailable: true,
-      });
-    }
-
-    // 4. Save daily metrics
-    const metricData = {
-      appId: app.id,
-      countryCode: normalizedCountry,
-      averageRating:
-        item.averageUserRating != null ? item.averageUserRating : null,
-      ratingCount:
-        item.userRatingCount != null ? String(item.userRatingCount) : null,
-      reviewCount: null,
-      installs: null,
-      downloadsEstimate: null,
-      estimatedRevenue: null,
-      currency: country.currencyCode || "USD",
-      recordedAt: today,
-    };
-
-    const existingMetric = await AppMetric.findOne({
-      where: {
-        appId: app.id,
-        countryCode: normalizedCountry,
+        averageRating:
+          item.averageUserRating != null ? item.averageUserRating : null,
+        ratingCount:
+          item.userRatingCount != null ? String(item.userRatingCount) : null,
+        reviewCount: null,
+        installs: null,
+        downloadsEstimate: null,
+        estimatedRevenue: null,
+        currency: country.currencyCode || "USD",
         recordedAt: today,
-      },
-    });
+      };
 
-    if (existingMetric) {
-      await existingMetric.update(metricData);
-    } else {
-      await AppMetric.create(metricData);
+      const existingMetric = await AppMetric.findOne({
+        where: {
+          appId: app.id,
+          countryCode: normalizedCountry,
+          recordedAt: today,
+        },
+      });
+
+      if (existingMetric) {
+        await existingMetric.update(metricData);
+      } else {
+        await AppMetric.create(metricData);
+      }
+    } catch (error) {
+      failed++;
+      console.error(`Apple app ${item.trackId} failed:`, error.message);
     }
   }
 
@@ -194,6 +202,7 @@ export const collectAppleApps = async ({
     created,
     updated,
     skipped,
+    failed,
   };
 };
 
@@ -222,7 +231,8 @@ export const collectAppleAppsBatch = async ({
         });
 
         await run.update({
-          status: "success",
+          status: result.failed ? "partial" : "success",
+          totalFailed: result.failed,
           totalFound: result.totalFound,
           totalCreated: result.created,
           totalUpdated: result.updated,

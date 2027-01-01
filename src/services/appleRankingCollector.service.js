@@ -1,5 +1,5 @@
 import { App, AppRanking, Country } from "../models/index.js";
-
+import { saveIosDetails } from "./rankedAppDetails.service.js";
 const getPakistanDate = () => {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Karachi",
@@ -56,7 +56,7 @@ export const collectAppleRankings = async ({
   let createdRankings = 0;
   let updatedRankings = 0;
   let failed = 0;
-
+  const rankedApps = [];
   for (let index = 0; index < entries.length; index++) {
     const item = entries[index];
 
@@ -90,6 +90,7 @@ export const collectAppleRankings = async ({
       if (wasCreated) createdApps++;
       else existingApps++;
 
+      rankedApps.push(app);
       const rankingData = {
         appId: app.id,
         countryCode: normalizedCountry,
@@ -125,7 +126,10 @@ export const collectAppleRankings = async ({
     }
   }
 
+  const details = await saveIosDetails(rankedApps, country);
+
   const result = {
+    ...details,
     platform: "ios",
     country: normalizedCountry,
     chartType,

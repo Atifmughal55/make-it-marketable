@@ -96,7 +96,7 @@ export const facebookCallback = async (req, res) => {
       path: "/api/v1/auth",
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
-    res.redirect("/api/health");
+    res.redirect(process.env.FRONTEND_URL || "http://localhost:5173");
   } catch (error) {
     console.error("FACEBOOK CALLBACK ERROR:", error.message);
     res.status(500).json({ message: "Facebook login failed" });

@@ -293,12 +293,18 @@ export const getApps = async (req, res) => {
         [latestInstalls, "latestInstalls"],
       ],
       distinct: true,
-      order:
-        sortBy === "rating"
-          ? [[latestRating, sortOrder]]
-          : sortBy === "ratingCount"
-            ? [[latestRatingCount, sortOrder]]
-            : [[sortBy, sortOrder]],
+      // Khali values hamesha aakhir mein
+      order: [
+        literal(
+          `${
+            sortBy === "rating"
+              ? latestRating.val
+              : sortBy === "ratingCount"
+                ? latestRatingCount.val
+                : `"App"."${sortBy}"`
+          } ${sortOrder} NULLS LAST`,
+        ),
+      ],
       limit,
       offset,
     });

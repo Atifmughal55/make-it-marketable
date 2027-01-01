@@ -1,7 +1,7 @@
 import { list, collection, category } from "@mradex77/google-play-scraper";
 
 import { App, AppRanking, Country } from "../models/index.js";
-
+import { saveAndroidDetails } from "./rankedAppDetails.service.js";
 const getPakistanDate = () => {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Karachi",
@@ -55,7 +55,7 @@ export const collectGooglePlayRankings = async ({
   let createdRankings = 0;
   let updatedRankings = 0;
   let failed = 0;
-
+  const rankedApps = [];
   for (let index = 0; index < apps.length; index++) {
     const item = apps[index];
 
@@ -92,6 +92,7 @@ export const collectGooglePlayRankings = async ({
 
       const rank = index + 1;
 
+      rankedApps.push(app);
       const rankingData = {
         appId: app.id,
         countryCode: normalizedCountry,
@@ -127,7 +128,10 @@ export const collectGooglePlayRankings = async ({
     }
   }
 
+  const details = await saveAndroidDetails(rankedApps, country);
+
   const result = {
+    ...details,
     platform: "android",
     country: normalizedCountry,
     chartType,

@@ -110,7 +110,7 @@ export const collectGooglePlayApps = async ({
         const appData = {
           platform: "android",
           appId: String(item.appId),
-          appType: "app",
+          appType: item.genreId?.startsWith("GAME") ? "game" : "app",
           title: item.title || searchItem.title || "Unknown App",
           developer: item.developer || null,
           developerId: item.developerId ? String(item.developerId) : null,
