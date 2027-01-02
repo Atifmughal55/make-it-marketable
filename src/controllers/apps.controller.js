@@ -357,6 +357,15 @@ export const getApps = async (req, res) => {
   }
 };
 
+// Har group ki sirf sab se nayi row (rows pehle se newest first hain)
+const latestBy = (rows, keyOf) => {
+  const seen = new Map();
+  for (const row of rows) {
+    if (!seen.has(keyOf(row))) seen.set(keyOf(row), row);
+  }
+  return [...seen.values()];
+};
+
 export const getAppById = async (req, res) => {
   try {
     const { id } = req.params;
@@ -432,9 +441,16 @@ export const getAppById = async (req, res) => {
       });
     }
 
+    const data = app.get({ plain: true });
+    data.metrics = latestBy(data.metrics || [], (m) => m.countryCode);
+    data.rankings = latestBy(
+      data.rankings || [],
+      (r) => `${r.countryCode}:${r.chartType}`,
+    );
+
     return res.status(200).json({
       success: true,
-      app,
+      app: data,
     });
   } catch (error) {
     console.error("Get app details error:", error);
@@ -534,9 +550,6 @@ export const getAppOverview = async (req, res) => {
     // Most recent metric across all countries
     const latestMetric = metrics[0] || null;
 
-    // Keep history in chronological order for charts
-    const performanceHistory = [...metrics].reverse();
-
     // Remove nested data from basic app object
     delete appData.metrics;
     delete appData.availabilities;
@@ -550,13 +563,9 @@ export const getAppOverview = async (req, res) => {
         latestMetric,
         latestMetricsByCountry,
 
-        performanceHistory,
-
         availableCountries: availabilities,
 
         totalCountriesAvailable: availabilities.length,
-
-        totalMetricRecords: metrics.length,
 
         lastDataUpdate: appData.lastFetchedAt,
       },
