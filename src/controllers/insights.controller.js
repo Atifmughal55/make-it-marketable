@@ -107,3 +107,54 @@ export const getRising = async (req, res) => {
     newEntries: rows.filter((r) => r.previousRank === null),
   });
 };
+
+export const readGap = (query) => ({
+  from: String(query.from || "US").toUpperCase(),
+  to: String(query.to || "PK").toUpperCase(),
+  platform: String(query.platform || "ios"),
+  chartType: String(query.chartType || "free"),
+});
+
+export const getCountryGap = async (req, res) => {
+  const f = readGap(req.query);
+
+  if (
+    !/^[A-Z]{2}$/.test(f.from) ||
+    !/^[A-Z]{2}$/.test(f.to) ||
+    f.from === f.to ||
+    !["ios", "android"].includes(f.platform) ||
+    !["free", "paid", "grossing"].includes(f.chartType)
+  ) {
+    return res
+      .status(400)
+      .json({ success: false, message: "Invalid filters." });
+  }
+
+  // Dono countries ka sab se naya chart (pichle 7 din ka)
+  const apps = await sequelize.query(
+    `WITH chart AS (
+       SELECT r."appId", r."countryCode", r.rank, r."recordedAt",
+              MAX(r."recordedAt") OVER (PARTITION BY r."countryCode") AS latest
+       FROM app_rankings r
+       JOIN apps a ON a.id = r."appId"
+       WHERE r."countryCode" IN (:from, :to) AND r."chartType"::text = :chartType
+         AND a.platform::text = :platform AND r."recordedAt" >= CURRENT_DATE - 7
+     ),
+     now AS (SELECT * FROM chart WHERE "recordedAt" = latest)
+     SELECT a.id, a."appId", a.platform, a.title, a.developer, a.category, a."iconUrl",
+            MIN(s.rank) AS rank
+     FROM now s
+     JOIN apps a ON a.id = s."appId"
+     WHERE s."countryCode" = :from
+       AND EXISTS (SELECT 1 FROM now WHERE "countryCode" = :to)
+       AND NOT EXISTS (
+         SELECT 1 FROM now t WHERE t."countryCode" = :to AND t."appId" = s."appId"
+       )
+     GROUP BY a.id
+     ORDER BY rank
+     LIMIT 50`,
+    { replacements: f, type: QueryTypes.SELECT },
+  );
+
+  res.json({ success: true, filters: f, apps });
+};

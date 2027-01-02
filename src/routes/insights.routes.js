@@ -3,9 +3,11 @@ import { rateLimit } from "express-rate-limit";
 import { protect } from "../middleware/auth.middleware.js";
 import { charge } from "../middleware/charge.middleware.js";
 import {
+  getCountryGap,
   getOpportunities,
   getRising,
   readFilters,
+  readGap,
   readRising,
 } from "../controllers/insights.controller.js";
 
@@ -34,4 +36,14 @@ router.get(
   getRising,
 );
 
+router.get(
+  "/country-gap",
+  charge({
+    type: "gap",
+    cost: () => 10,
+    key: (req) => JSON.stringify(readGap(req.query)),
+    hasData: (body) => body.apps?.length > 0,
+  }),
+  getCountryGap,
+);
 export default router;
