@@ -7,6 +7,8 @@ import ExplorePage from "./pages/ExplorePage";
 import AppDetailPage from "./pages/AppDetailPage";
 import InsightsPage from "./pages/InsightsPage";
 import CreditsPage from "./pages/CreditsPage";
+import HomePage from "./pages/HomePage";
+import WatchlistPage from "./pages/WatchlistPage";
 
 const Soon = ({ title }) => <h1 className="text-2xl font-bold">{title}</h1>;
 
@@ -20,11 +22,11 @@ export default function App() {
     <WalletProvider key={user.id}>
       <Routes>
         <Route element={<AppLayout />}>
-          <Route index element={<Soon title="Home" />} />
+          <Route index element={<HomePage />} />
           <Route path="explore" element={<ExplorePage />} />
           <Route path="apps/:id" element={<AppDetailPage />} />
           <Route path="insights" element={<InsightsPage />} />
-          <Route path="watchlist" element={<Soon title="Watchlist" />} />
+          <Route path="watchlist" element={<WatchlistPage />} />
           <Route path="credits" element={<CreditsPage />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Route>
