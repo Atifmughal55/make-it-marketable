@@ -55,6 +55,6 @@ router.get("/", getApps);
 router.get("/compare", compareCharge, compareApps);
 router.get("/rankings", getRankings); // /:id se upar
 router.get("/:id/overview", getAppOverview);
-router.get("/:id/growth", compareCharge, getAppGrowth);
+router.get("/:id/growth", growthCharge, getAppGrowth);
 router.get("/:id", getAppById); // hamesha aakhir mein
 export default router;
