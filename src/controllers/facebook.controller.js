@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID, createHash, createHmac } from "node:crypto";
 import jwt from "jsonwebtoken";
 import { User } from "../models/index.js";
-
+import { createSession } from "../services/session.service.js";
 const secure = process.env.NODE_ENV === "production";
 
 export const facebookStart = (req, res) => {
@@ -80,13 +80,8 @@ export const facebookCallback = async (req, res) => {
     if (!user.isActive)
       return res.status(403).json({ message: "Account disabled" });
 
-    const refreshToken = jwt.sign(
-      { id: user.id, v: user.tokenVersion },
-      process.env.JWT_REFRESH_SECRET,
-      { expiresIn: "7d", jwtid: randomUUID() },
-    );
+    const refreshToken = await createSession(user, req);
     await user.update({
-      refreshTokenHash: createHash("sha256").update(refreshToken).digest("hex"),
       lastLoginAt: new Date(),
     });
     res.cookie("refreshToken", refreshToken, {

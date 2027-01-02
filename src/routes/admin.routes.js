@@ -9,7 +9,9 @@ import {
   getRuns,
   startCollection,
   getCountries,
+  restoreUser,
 } from "../controllers/admin.controller.js";
+
 const router = Router();
 router.use(protect, allow("admin"));
 
@@ -22,4 +24,5 @@ router.delete("/apps/:id", deleteApp);
 router.get("/runs", getRuns);
 router.post("/collect", startCollection);
 router.get("/countries", getCountries);
+router.post("/users/:id/restore", restoreUser);
 export default router;

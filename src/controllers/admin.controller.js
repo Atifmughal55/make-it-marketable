@@ -30,6 +30,7 @@ export const getUsers = async (req, res) => {
     order: [["createdAt", "DESC"]],
     limit: 25,
     offset: (page - 1) * 25,
+    paranoid: false,
   });
 
   res.json({ success: true, total: count, page, users: rows });
@@ -112,4 +113,14 @@ export const startCollection = (req, res) => {
 export const getCountries = async (req, res) => {
   const countries = await Country.findAll({ order: [["name", "ASC"]] });
   res.json({ success: true, countries });
+};
+
+export const restoreUser = async (req, res) => {
+  if (!validator.isUUID(req.params.id))
+    return badRequest(res, "Invalid user id.");
+  const user = await User.findByPk(req.params.id, { paranoid: false });
+  if (!user) return notFound(res, "User");
+
+  await user.restore();
+  res.json({ success: true, user });
 };

@@ -8,6 +8,12 @@ import {
   sendVerificationEmail,
   sendResetEmail,
 } from "../services/email.service.js";
+import {
+  createSession,
+  rotateSession,
+  endSession,
+  endAllSessions,
+} from "../services/session.service.js";
 
 export const register = async (req, res) => {
   // Sirf yeh 3 fields lo, "role" user se kabhi nahi lena
@@ -83,11 +89,7 @@ export const login = async (req, res) => {
     process.env.JWT_ACCESS_SECRET,
     { expiresIn: "15m" },
   );
-  const refreshToken = jwt.sign(
-    { id: user.id, v: user.tokenVersion },
-    process.env.JWT_REFRESH_SECRET,
-    { expiresIn: "7d", jwtid: crypto.randomUUID() },
-  );
+  const refreshToken = await createSession(user, req);
 
   // Database mein token nahi, us ka hash rakho
   await user.update({
@@ -100,16 +102,7 @@ export const login = async (req, res) => {
     lastLoginAt: new Date(),
   });
 
-  // httpOnly cookie ko JavaScript nahi parh sakti
-  res.cookie("refreshToken", refreshToken, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    path: "/api/v1/auth",
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-  });
-
-  return res.json({ accessToken, user });
+  return sendTokens(req, res, refreshToken, { accessToken, user });
 };
 
 const hash = (value) => crypto.createHash("sha256").update(value).digest("hex");
@@ -120,8 +113,20 @@ const COOKIE = {
   path: "/api/v1/auth",
 };
 
+const isMobile = (req) => req.get("X-Client") === "mobile";
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+
+// Mobile ko body mein, web ko httpOnly cookie mein
+const sendTokens = (req, res, refreshToken, body) => {
+  if (isMobile(req)) return res.json({ ...body, refreshToken });
+  res.cookie("refreshToken", refreshToken, { ...COOKIE, maxAge: WEEK });
+  return res.json(body);
+};
 export const refresh = async (req, res) => {
-  const token = req.cookies.refreshToken;
+  // Web ki cookie kabhi body mein wapas nahi jani chahiye
+  const token = isMobile(req)
+    ? req.body?.refreshToken
+    : req.cookies.refreshToken;
   let payload;
   try {
     payload = jwt.verify(token, process.env.JWT_REFRESH_SECRET, {
@@ -151,23 +156,17 @@ export const refresh = async (req, res) => {
   });
   await user.update({ refreshTokenHash: hash(newRefresh) });
 
-  res.cookie("refreshToken", newRefresh, {
-    ...COOKIE,
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-  });
-  return res.json({ accessToken });
+  return sendTokens(req, res, newRefresh, { accessToken });
 };
 
 export const logout = async (req, res) => {
-  // tokenVersion barhane se saare purane tokens khatam
-  await req.user.update({
-    refreshTokenHash: null,
-    tokenVersion: req.user.tokenVersion + 1,
-  });
+  const token = isMobile(req)
+    ? req.body?.refreshToken
+    : req.cookies.refreshToken;
+  if (token) await endSession(req.user.id, token);
   res.clearCookie("refreshToken", COOKIE);
   return res.json({ message: "Logged out" });
 };
-
 // ===== Forgot / Reset password =====
 const isToken = (value) =>
   typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
@@ -237,5 +236,33 @@ export const resetPassword = async (req, res) => {
     lockedUntil: null,
     isEmailVerified: true, // link isi inbox mein gaya tha
   });
+  await endAllSessions(user.id);
   res.json({ message: "Password changed. Please log in." });
+};
+
+export const deleteAccount = async (req, res) => {
+  const user = req.user;
+  if (user.role === "admin") {
+    return res
+      .status(403)
+      .json({ message: "Admin account cannot be deleted here" });
+  }
+
+  const { password, confirm } = req.body || {};
+  // Social login wale users ko apna password maloom nahi hota
+  const social = user.googleId || user.facebookId;
+  const verified =
+    typeof password === "string" &&
+    (await bcrypt.compare(password, user.password));
+
+  if (!(verified || (social && confirm === "DELETE"))) {
+    return res.status(400).json({
+      message: social ? 'Send confirm: "DELETE"' : "Incorrect password",
+    });
+  }
+
+  await user.destroy(); // sirf deletedAt lagega
+  await endAllSessions(user.id);
+  res.clearCookie("refreshToken", COOKIE);
+  return res.json({ message: "Account deleted" });
 };

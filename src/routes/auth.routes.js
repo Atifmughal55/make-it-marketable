@@ -8,6 +8,7 @@ import {
   forgotPassword,
   showReset,
   resetPassword,
+  deleteAccount,
 } from "../controllers/auth.controller.js";
 import {
   showVerify,
@@ -17,6 +18,7 @@ import {
 import {
   googleStart,
   googleCallback,
+  googleTokenLogin,
 } from "../controllers/google.controller.js";
 import {
   facebookStart,
@@ -53,5 +55,8 @@ router.get("/google/callback", authLimit, googleCallback);
 
 router.get("/facebook", authLimit, facebookStart);
 router.get("/facebook/callback", authLimit, facebookCallback);
+
+router.delete("/me", authLimit, protect, deleteAccount);
+router.post("/google/token", authLimit, googleTokenLogin);
 
 export default router;

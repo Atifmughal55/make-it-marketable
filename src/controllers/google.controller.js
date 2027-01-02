@@ -2,7 +2,7 @@ import { randomBytes, randomUUID, createHash } from "node:crypto";
 import jwt from "jsonwebtoken";
 import { OAuth2Client } from "google-auth-library";
 import { User } from "../models/index.js";
-
+import { createSession } from "../services/session.service.js";
 // Google OAuth Client
 const client = () =>
   new OAuth2Client(
@@ -30,6 +30,32 @@ export const googleStart = (req, res) => {
       state,
     }),
   );
+};
+
+const findOrCreateGoogleUser = async (profile) => {
+  const db = User.unscoped();
+  const email = profile.email.toLowerCase();
+
+  let user = await db.findOne({ where: { googleId: profile.sub } });
+  if (user) return user.isActive ? { user } : { error: "Account disabled" };
+
+  user = await db.findOne({ where: { email }, paranoid: false });
+  if (user?.deletedAt) return { error: "Account deleted. Contact support." };
+  if (user && !user.isEmailVerified)
+    return { error: "Please log in with your password" };
+
+  if (user) {
+    await user.update({ googleId: profile.sub });
+  } else {
+    user = await User.create({
+      name: (profile.name || "Google User").slice(0, 80).padEnd(2, "."),
+      email,
+      password: randomBytes(32).toString("hex"),
+      googleId: profile.sub,
+      isEmailVerified: true,
+    });
+  }
+  return user.isActive ? { user } : { error: "Account disabled" };
 };
 
 // Google Login Callback
@@ -70,53 +96,11 @@ export const googleCallback = async (req, res) => {
       });
     }
 
-    const db = User.unscoped();
+    const { user, error } = await findOrCreateGoogleUser(profile);
+    if (error) return res.status(403).json({ message: error });
 
-    let user = await db.findOne({
-      where: { googleId: profile.sub },
-    });
-
-    if (!user) {
-      user = await db.findOne({
-        where: { email: profile.email.toLowerCase() },
-      });
-
-      if (user && !user.isEmailVerified) {
-        return res.status(409).json({
-          message: "Please log in with your password",
-        });
-      }
-
-      if (user) {
-        await user.update({ googleId: profile.sub });
-      } else {
-        user = await User.create({
-          name: (profile.name || "Google User").slice(0, 80).padEnd(2, "."),
-          email: profile.email.toLowerCase(),
-          password: randomBytes(32).toString("hex"),
-          googleId: profile.sub,
-          isEmailVerified: true,
-        });
-      }
-    }
-
-    if (!user.isActive) {
-      return res.status(403).json({
-        message: "Account disabled",
-      });
-    }
-
-    const refreshToken = jwt.sign(
-      { id: user.id, v: user.tokenVersion },
-      process.env.JWT_REFRESH_SECRET,
-      {
-        expiresIn: "7d",
-        jwtid: randomUUID(),
-      },
-    );
-
+    const refreshToken = await createSession(user, req);
     await user.update({
-      refreshTokenHash: createHash("sha256").update(refreshToken).digest("hex"),
       lastLoginAt: new Date(),
     });
 
@@ -133,4 +117,37 @@ export const googleCallback = async (req, res) => {
     console.error("GOOGLE CALLBACK ERROR:", error.message);
     return res.status(500).json({ message: "Google login failed" });
   }
+};
+
+export const googleTokenLogin = async (req, res) => {
+  const { idToken } = req.body || {};
+  if (typeof idToken !== "string") {
+    return res.status(400).json({ message: "idToken is required" });
+  }
+
+  let profile;
+  try {
+    const ticket = await new OAuth2Client().verifyIdToken({
+      idToken,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
+    profile = ticket.getPayload();
+  } catch {
+    return res.status(401).json({ message: "Invalid Google token" });
+  }
+  if (!profile?.email || !profile.email_verified) {
+    return res.status(403).json({ message: "Google email not verified" });
+  }
+
+  const { user, error } = await findOrCreateGoogleUser(profile);
+  if (error) return res.status(403).json({ message: error });
+
+  const refreshToken = await createSession(user, req);
+  const accessToken = jwt.sign(
+    { id: user.id, v: user.tokenVersion },
+    process.env.JWT_ACCESS_SECRET,
+    { expiresIn: "15m" },
+  );
+  await user.update({ lastLoginAt: new Date() });
+  res.json({ accessToken, refreshToken, user });
 };

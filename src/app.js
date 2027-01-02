@@ -3,7 +3,24 @@ import cookieParser from "cookie-parser";
 import authRoutes from "./routes/auth.routes.js";
 import appsRoutes from "./routes/apps.routes.js";
 import adminRoutes from "./routes/admin.routes.js";
+import cors from "cors";
+import swaggerUi from "swagger-ui-express";
+import openapi from "./docs/openapi.js";
 const app = express();
+
+// Sirf in origins ko cross-origin access
+const allowedOrigins = (process.env.CORS_ORIGINS || "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin: allowedOrigins,
+    methods: ["GET", "POST", "PATCH", "DELETE"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Client"],
+  }),
+);
 
 app.use(express.json());
 app.use(cookieParser());
@@ -15,7 +32,10 @@ app.use("/api/v1/admin", adminRoutes);
 app.get("/api/health", (req, res) => {
   res.json({ ok: true });
 });
-
+// Docs live server par nahi dikhani
+if (process.env.NODE_ENV !== "production") {
+  app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(openapi));
+}
 // Jo route mojood nahi
 app.use((req, res) => {
   res.status(404).json({ success: false, message: "Route not found." });
