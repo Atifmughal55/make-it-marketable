@@ -3,6 +3,7 @@ import { useAuth } from "@/features/auth/AuthContext";
 import { WalletProvider } from "@/features/credits/WalletContext";
 import AppLayout from "@/layouts/AppLayout";
 import LoginPage from "@/pages/LoginPage";
+import ExplorePage from "./pages/ExplorePage";
 
 const Soon = ({ title }) => <h1 className="text-2xl font-bold">{title}</h1>;
 
@@ -17,7 +18,7 @@ export default function App() {
       <Routes>
         <Route element={<AppLayout />}>
           <Route index element={<Soon title="Home" />} />
-          <Route path="explore" element={<Soon title="Explore" />} />
+          <Route path="explore" element={<ExplorePage />} />
           <Route path="insights" element={<Soon title="Insights" />} />
           <Route path="watchlist" element={<Soon title="Watchlist" />} />
           <Route path="credits" element={<Soon title="Credits" />} />
