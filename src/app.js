@@ -6,6 +6,7 @@ import adminRoutes from "./routes/admin.routes.js";
 import cors from "cors";
 import swaggerUi from "swagger-ui-express";
 import openapi from "./docs/openapi.js";
+import creditRoutes from "./routes/credits.routes.js";
 const app = express();
 
 // Sirf in origins ko cross-origin access
@@ -36,6 +37,8 @@ app.get("/api/health", (req, res) => {
 if (process.env.NODE_ENV !== "production") {
   app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(openapi));
 }
+app.use("/api/v1/credits", creditRoutes);
+
 // Jo route mojood nahi
 app.use((req, res) => {
   res.status(404).json({ success: false, message: "Route not found." });
