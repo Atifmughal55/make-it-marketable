@@ -6,8 +6,8 @@ import {
   FileBarChart,
   GitCompare,
   LayoutDashboard,
-  LogOut,
   Shield,
+  UserRound,
 } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useWallet } from "@/features/credits/WalletContext";
@@ -23,7 +23,7 @@ const links = [
 ];
 
 export default function AppLayout() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { wallet } = useWallet();
   const [theme, setTheme] = useTheme();
 
@@ -80,13 +80,9 @@ export default function AppLayout() {
             <option value="light">Light</option>
             <option value="dark">Dark</option>
           </select>
-          <button
-            aria-label="Log out"
-            onClick={logout}
-            className="p-2 text-muted"
-          >
-            <LogOut size={18} />
-          </button>
+          <Link to="/profile" aria-label="Profile" className="p-2 text-muted">
+            <UserRound size={20} />
+          </Link>
         </header>
         <main className="p-4 pb-28 md:p-8">
           <Outlet />

@@ -10,6 +10,7 @@ import CreditsPage from "./pages/CreditsPage";
 import HomePage from "./pages/HomePage";
 import WatchlistPage from "./pages/WatchlistPage";
 import AdminPage from "./pages/AdminPage";
+import ProfilePage from "./pages/ProfilePage";
 
 const Soon = ({ title }) => <h1 className="text-2xl font-bold">{title}</h1>;
 
@@ -34,6 +35,7 @@ export default function App() {
           <Route path="watchlist" element={<WatchlistPage />} />
           <Route path="credits" element={<CreditsPage />} />
           <Route path="*" element={<Navigate to="/" />} />
+          <Route path="profile" element={<ProfilePage />} />
         </Route>
       </Routes>
     </WalletProvider>
