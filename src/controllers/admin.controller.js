@@ -1,4 +1,4 @@
-import { Op } from "sequelize";
+import { Op, fn, col } from "sequelize";
 import validator from "validator";
 import { App, CollectionRun, Country, User } from "../models/index.js";
 import { runDailyCollection } from "../services/collectionScheduler.service.js";
@@ -7,6 +7,8 @@ import { CreditWallet, CreditTransaction } from "../models/Credit.model.js";
 import { changeCredits } from "../services/credit.service.js";
 import FeaturePrice from "../models/FeaturePrice.model.js"; // imports mein
 import { DEFAULTS, getPrices } from "../services/price.service.js";
+import Payment from "../models/Payment.model.js";
+import UserSession from "../models/UserSession.model.js";
 
 export const getStats = async (req, res) => {
   const [users, apps, android, ios, lastRun] = await Promise.all([
@@ -185,4 +187,66 @@ export const setPrice = async (req, res) => {
   }
   await FeaturePrice.upsert({ key, cost });
   res.json({ success: true, prices: await getPrices() });
+};
+
+export const getBusinessStats = async (req, res) => {
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Karachi",
+  }).format(new Date());
+  const startOfDay = new Date(`${today}T00:00:00+05:00`);
+
+  const [revenue, pending, issued, spent, outstanding, claims, active] =
+    await Promise.all([
+      Payment.findAll({
+        where: { status: "approved" },
+        attributes: [
+          "currency",
+          [fn("SUM", col("amount")), "total"],
+          [fn("COUNT", col("id")), "count"],
+        ],
+        group: ["currency"],
+        raw: true,
+      }),
+      Payment.count({ where: { status: "pending" } }),
+      CreditTransaction.sum("amount", { where: { amount: { [Op.gt]: 0 } } }),
+      CreditTransaction.sum("amount", { where: { amount: { [Op.lt]: 0 } } }),
+      CreditWallet.sum("balance"),
+      CreditTransaction.count({
+        where: { type: "daily_claim", createdAt: { [Op.gte]: startOfDay } },
+      }),
+      UserSession.count({
+        distinct: true,
+        col: "userId",
+        where: { updatedAt: { [Op.gte]: startOfDay } },
+      }),
+    ]);
+
+  // Feature ke hisaab se kharch
+  const usage = await CreditTransaction.findAll({
+    where: { amount: { [Op.lt]: 0 }, type: { [Op.ne]: "admin_adjust" } },
+    attributes: [
+      "type",
+      [fn("COUNT", col("id")), "uses"],
+      [fn("SUM", col("amount")), "credits"],
+    ],
+    group: ["type"],
+    raw: true,
+  });
+
+  res.json({
+    success: true,
+    revenue,
+    pendingPayments: pending,
+    credits: {
+      issued: issued || 0,
+      spent: Math.abs(spent || 0),
+      outstanding: outstanding || 0,
+    },
+    today: { claims, activeUsers: active },
+    usage: usage.map((u) => ({
+      feature: u.type,
+      uses: Number(u.uses),
+      credits: Math.abs(Number(u.credits)),
+    })),
+  });
 };

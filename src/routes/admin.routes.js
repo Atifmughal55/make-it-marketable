@@ -13,6 +13,7 @@ import {
   getUserWallet,
   adjustCredits,
   setPrice,
+  getBusinessStats,
 } from "../controllers/admin.controller.js";
 import {
   listPackages,
@@ -49,4 +50,6 @@ router.get("/payments", allPayments);
 router.patch("/payments/:id", reviewPayment);
 
 router.put("/prices/:key", setPrice);
+
+router.get("/stats/business", getBusinessStats);
 export default router;
