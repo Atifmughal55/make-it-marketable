@@ -16,6 +16,7 @@ const types = {
   opportunity: "Opportunities",
   rising: "Rising apps",
   gap: "Country gap",
+  rankHistory: "Rank history",
 };
 
 export default function CreditsPage() {

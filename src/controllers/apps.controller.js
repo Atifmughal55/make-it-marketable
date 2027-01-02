@@ -984,3 +984,32 @@ export const getRankings = async (req, res) => {
     rankings,
   });
 };
+
+export const getRankHistory = async (req, res) => {
+  const { id } = req.params;
+  const country = String(req.query.country || "US").toUpperCase();
+  const chartType = String(req.query.chartType || "free");
+
+  if (
+    !/^[A-Z]{2}$/.test(country) ||
+    !["free", "paid", "grossing"].includes(chartType)
+  ) {
+    return res
+      .status(400)
+      .json({ success: false, message: "Invalid country or chartType." });
+  }
+
+  const app = await App.findOne({ where: isUUID(id) ? { id } : { appId: id } });
+  if (!app)
+    return res.status(404).json({ success: false, message: "App not found." });
+
+  const rows = await AppRanking.findAll({
+    where: { appId: app.id, countryCode: country, chartType },
+    attributes: ["rank", "recordedAt"],
+    order: [["recordedAt", "DESC"]],
+    limit: 90,
+    raw: true,
+  });
+
+  res.json({ success: true, history: rows.reverse() });
+};

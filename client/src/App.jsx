@@ -11,6 +11,7 @@ import HomePage from "./pages/HomePage";
 import WatchlistPage from "./pages/WatchlistPage";
 import AdminPage from "./pages/AdminPage";
 import ProfilePage from "./pages/ProfilePage";
+import ComparePage from "./pages/ComparePage";
 
 const Soon = ({ title }) => <h1 className="text-2xl font-bold">{title}</h1>;
 

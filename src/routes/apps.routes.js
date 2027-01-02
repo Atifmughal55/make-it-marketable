@@ -7,6 +7,7 @@ import {
   getAppGrowth,
   compareApps,
   getRankings,
+  getRankHistory,
 } from "../controllers/apps.controller.js";
 import { protect } from "../middleware/auth.middleware.js";
 import { charge } from "../middleware/charge.middleware.js";
@@ -56,5 +57,16 @@ router.get("/compare", compareCharge, compareApps);
 router.get("/rankings", getRankings); // /:id se upar
 router.get("/:id/overview", getAppOverview);
 router.get("/:id/growth", growthCharge, getAppGrowth);
+router.get(
+  "/:id/rank-history",
+  charge({
+    type: "rankHistory",
+    price: () => "rankHistory",
+    key: (req) =>
+      `${req.params.id}|${String(req.query.country || "US").toUpperCase()}|${req.query.chartType || "free"}`,
+    hasData: (body) => body.history?.length > 1,
+  }),
+  getRankHistory,
+);
 router.get("/:id", getAppById); // hamesha aakhir mein
 export default router;
