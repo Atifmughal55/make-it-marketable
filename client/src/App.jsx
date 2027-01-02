@@ -1,18 +1,29 @@
+import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "@/features/auth/AuthContext";
+import { WalletProvider } from "@/features/credits/WalletContext";
+import AppLayout from "@/layouts/AppLayout";
 import LoginPage from "@/pages/LoginPage";
 
+const Soon = ({ title }) => <h1 className="text-2xl font-bold">{title}</h1>;
+
 export default function App() {
-  const { user, loading, logout } = useAuth();
+  const { user, loading } = useAuth();
 
   if (loading) return <p className="p-6 text-muted">Loading…</p>;
   if (!user) return <LoginPage />;
 
   return (
-    <main className="p-6">
-      <p>Welcome, {user.name}</p>
-      <button className="underline" onClick={logout}>
-        Log out
-      </button>
-    </main>
+    <WalletProvider key={user.id}>
+      <Routes>
+        <Route element={<AppLayout />}>
+          <Route index element={<Soon title="Home" />} />
+          <Route path="explore" element={<Soon title="Explore" />} />
+          <Route path="insights" element={<Soon title="Insights" />} />
+          <Route path="watchlist" element={<Soon title="Watchlist" />} />
+          <Route path="credits" element={<Soon title="Credits" />} />
+          <Route path="*" element={<Navigate to="/" />} />
+        </Route>
+      </Routes>
+    </WalletProvider>
   );
 }
