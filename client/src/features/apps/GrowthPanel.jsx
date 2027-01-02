@@ -31,7 +31,7 @@ export default function GrowthPanel({ appId }) {
     } catch (e) {
       setMessage(
         e.status === 402
-          ? "Credits kam hain. Daily credits claim karein ya package lein."
+          ? "Not enough credits. Claim your daily reward or buy a package."
           : e.message,
       );
     }
@@ -61,30 +61,34 @@ export default function GrowthPanel({ appId }) {
       )}
       {data && ready.length === 0 && (
         <p className="text-sm">
-          Abhi kam az kam do din ka data nahi. Credits nahi katay.
+          Not enough history yet (needs two days). No credits were used.
         </p>
       )}
-
       {ready.map((g) => (
-        <div key={g.countryCode}>
+        <div key={g.countryCode} className="pop space-y-2">
           <h3 className="text-sm font-semibold">
-            {g.countryCode}: {g.previousDate} se {g.currentDate}
+            {g.countryCode}: {g.previousDate} to {g.currentDate}
           </h3>
-          <dl className="grid grid-cols-3 gap-2 text-sm">
+          <div className="grid gap-2 sm:grid-cols-3">
             {Object.entries(labels).map(([key, label]) => {
               const m = g.metrics[key];
+              if (m?.change == null) return null;
               return (
-                <div key={key}>
-                  <dt className="text-muted">{label}</dt>
-                  <dd>
-                    {m?.change == null
-                      ? "—"
-                      : `${m.change > 0 ? "+" : ""}${Number(m.change.toFixed(2))}`}
-                  </dd>
+                <div key={key} className="rounded-xl bg-bg p-3">
+                  <p className="text-sm text-muted">{label}</p>
+                  <p className="font-bold">
+                    {m.previousValue.toLocaleString()} →{" "}
+                    {m.currentValue.toLocaleString()}
+                  </p>
+                  <p className="text-sm font-semibold text-accent">
+                    {m.change > 0 ? "▲ +" : m.change < 0 ? "▼ " : "No change "}
+                    {m.change !== 0 &&
+                      Number(m.change.toFixed(2)).toLocaleString()}
+                  </p>
                 </div>
               );
             })}
-          </dl>
+          </div>
         </div>
       ))}
     </section>

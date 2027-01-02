@@ -1,5 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
 import { api } from "@/api/client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Activity,
+  AppWindow,
+  Banknote,
+  Clock,
+  Coins,
+  Users as UsersIcon,
+} from "lucide-react";
 
 const card = "rounded-xl border border-line bg-surface p-4";
 const field = "rounded-lg border border-line bg-surface p-2";
@@ -35,50 +43,99 @@ function Stats() {
   const { data: s } = useLoad("/admin/stats");
   const { data: b, message, send } = useLoad("/admin/stats/business");
   if (!s || !b) return <p>{message || "Loading…"}</p>;
-  const items = {
-    Users: s.stats.users,
-    Apps: s.stats.apps,
-    "Active today": b.today.activeUsers,
-    "Claims today": b.today.claims,
-    "Pending payments": b.pendingPayments,
-    "Credits issued": b.credits.issued,
-    "Credits spent": b.credits.spent,
-    Revenue: b.revenue.map((r) => `${r.currency} ${r.total}`).join(", ") || "0",
-  };
+
+  const tiles = [
+    [UsersIcon, "Users", s.stats.users],
+    [Activity, "Active today", b.today.activeUsers],
+    [AppWindow, "Apps", s.stats.apps],
+    [
+      Banknote,
+      "Revenue",
+      b.revenue.map((r) => `${r.currency} ${r.total}`).join(", ") || "0",
+    ],
+    [Clock, "Pending payments", b.pendingPayments],
+    [Coins, "Credits spent", b.credits.spent],
+  ];
+  const max = Math.max(1, ...b.usage.map((u) => u.credits));
+
   return (
-    <>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {Object.entries(items).map(([k, v]) => (
-          <div key={k} className={card}>
-            <p className="text-sm text-muted">{k}</p>
-            <p className="text-xl font-bold">{v}</p>
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+        {tiles.map(([Icon, label, value]) => (
+          <div key={label} className={`${card} pop`}>
+            <Icon className="mb-2 text-accent" size={20} />
+            <p className="text-sm text-muted">{label}</p>
+            <p className="font-display text-2xl font-extrabold">{value}</p>
           </div>
         ))}
       </div>
+      <section className={`${card} space-y-3`}>
+        <h2 className="font-bold">Credits spent by feature</h2>
+        {b.usage.length === 0 && <p className="text-muted">No usage yet.</p>}
+        {b.usage.map((u) => (
+          <div key={u.feature}>
+            <div className="flex justify-between text-sm capitalize">
+              <span>{u.feature}</span>
+              <span>
+                {u.credits} credits, {u.uses} uses
+              </span>
+            </div>
+            <div className="mt-1 h-2.5 rounded-full bg-bg">
+              <div
+                className="h-full rounded-full bg-accent"
+                style={{ width: `${(u.credits / max) * 100}%` }}
+              />
+            </div>
+          </div>
+        ))}
+      </section>
       <button className={btn} onClick={() => send("/admin/collect", "POST")}>
         Run data collection
       </button>
       <p role="status">{message}</p>
-    </>
+    </div>
   );
 }
 
+function Dialog({ title, onClose, onSubmit, children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!ref.current.open) ref.current.showModal();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      className="m-auto w-[90%] max-w-sm rounded-3xl bg-surface p-6 text-ink backdrop:bg-black/50"
+    >
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSubmit(Object.fromEntries(new FormData(e.target)));
+          onClose();
+        }}
+      >
+        <h2 className="text-lg font-bold">{title}</h2>
+        {children}
+        <div className="flex gap-2">
+          <button className="flex-1 rounded-xl bg-accent py-2.5 font-bold text-on-accent">
+            Confirm
+          </button>
+          <button type="button" onClick={onClose} className={`${btn} flex-1`}>
+            Cancel
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
 function Users() {
   const [search, setSearch] = useState("");
   const { data, message, send } = useLoad(
     `/admin/users?search=${encodeURIComponent(search)}`,
   );
-
-  const give = (u) => {
-    const amount = Number(
-      window.prompt(`${u.email}: credits (katne ke liye minus)`),
-    );
-    if (!amount) return;
-    const reason = window.prompt("Wajah");
-    if (reason)
-      send(`/admin/users/${u.id}/credits`, "POST", { amount, reason });
-  };
-
+  const [target, setTarget] = useState(null);
   return (
     <>
       <input
@@ -103,7 +160,7 @@ function Users() {
             </button>
           ) : (
             <>
-              <button className={btn} onClick={() => give(u)}>
+              <button className={btn} onClick={() => setTarget(u)}>
                 Credits
               </button>
               <button
@@ -120,21 +177,41 @@ function Users() {
           )}
         </div>
       ))}
+      {target && (
+        <Dialog
+          title={`Adjust credits: ${target.email}`}
+          onClose={() => setTarget(null)}
+          onSubmit={(f) =>
+            send(`/admin/users/${target.id}/credits`, "POST", {
+              amount: Number(f.amount),
+              reason: f.reason,
+            })
+          }
+        >
+          <input
+            className={`${field} w-full`}
+            name="amount"
+            type="number"
+            placeholder="Amount (use minus to deduct)"
+            required
+          />
+          <input
+            className={`${field} w-full`}
+            name="reason"
+            minLength={3}
+            maxLength={200}
+            placeholder="Reason"
+            required
+          />
+        </Dialog>
+      )}
     </>
   );
 }
 
 function Payments() {
   const { data, message, send } = useLoad("/admin/payments");
-  const review = (p, status) => {
-    if (
-      window.confirm(
-        `${status}: ${p.transactionRef}, ${p.currency} ${p.amount}?`,
-      )
-    ) {
-      send(`/admin/payments/${p.id}`, "PATCH", { status });
-    }
-  };
+  const [pending, setPending] = useState(null);
   return (
     <>
       <p role="status">{message}</p>
@@ -146,10 +223,16 @@ function Payments() {
           </span>
           {p.status === "pending" ? (
             <>
-              <button className={btn} onClick={() => review(p, "approved")}>
+              <button
+                className={btn}
+                onClick={() => setPending({ p, status: "approved" })}
+              >
                 Approve
               </button>
-              <button className={btn} onClick={() => review(p, "rejected")}>
+              <button
+                className={btn}
+                onClick={() => setPending({ p, status: "rejected" })}
+              >
                 Reject
               </button>
             </>
@@ -158,6 +241,22 @@ function Payments() {
           )}
         </div>
       ))}
+      {pending && (
+        <Dialog
+          title={`Mark as ${pending.status}?`}
+          onClose={() => setPending(null)}
+          onSubmit={() =>
+            send(`/admin/payments/${pending.p.id}`, "PATCH", {
+              status: pending.status,
+            })
+          }
+        >
+          <p className="text-sm text-muted">
+            {pending.p.transactionRef}, {pending.p.currency} {pending.p.amount}.
+            Check your bank statement first.
+          </p>
+        </Dialog>
+      )}
     </>
   );
 }

@@ -3,9 +3,9 @@ import { api } from "@/api/client";
 import { useWallet } from "@/features/credits/WalletContext";
 import { isNative } from "@/lib/platform";
 
-const card = "rounded-xl border border-line bg-surface p-4";
+const card = "rounded-2xl border border-line bg-surface p-5";
 const button =
-  "rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent disabled:opacity-50";
+  "rounded-xl bg-accent px-5 py-3 text-sm font-bold text-on-accent active:scale-95 disabled:opacity-50";
 const types = {
   daily_claim: "Daily credits",
   welcome_bonus: "Welcome bonus",
@@ -52,9 +52,7 @@ export default function CreditsPage() {
         body: { packageId: chosen.id, transactionRef },
       });
       setChosen(null);
-      setMessage(
-        "Payment submit ho gayi. Check hone ke baad credits add honge.",
-      );
+      setMessage("Payment submitted. Credits are added after review.");
       await loadPayments();
     } catch (err) {
       setMessage(err.message);
@@ -64,18 +62,20 @@ export default function CreditsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <section
-        className={`${card} flex flex-wrap items-center justify-between gap-3`}
-      >
+      <section className="pop flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-gradient-to-br from-[#5b3df5] to-[#2a1a8f] p-6 text-white">
         <div>
-          <p className="text-sm text-muted">Balance</p>
+          <p className="text-sm opacity-80 ">Balance</p>
           <p className="text-4xl font-bold">{wallet?.balance ?? "…"}</p>
         </div>
-        <button className={button} disabled={!wallet?.canClaim} onClick={claim}>
+        <button
+          className="rounded-xl bg-white px-5 py-3 font-bold text-[#2a1a8f] disabled:opacity-60"
+          disabled={!wallet?.canClaim}
+          onClick={claim}
+        >
           {wallet?.canClaim
             ? "Claim daily credits"
             : wallet?.nextClaimAt
-              ? "Kal dobara claim karein"
+              ? "Come back tomorrow"
               : "Claim unavailable"}
         </button>
       </section>
@@ -106,10 +106,10 @@ export default function CreditsPage() {
       {chosen && (
         <form onSubmit={submit} className={`${card} space-y-3`}>
           <h2 className="font-semibold">
-            {chosen.name}: {chosen.currency} {chosen.price} bhejein
+            {chosen.name}: Send {chosen.currency} {chosen.price}
           </h2>
           <p className="whitespace-pre-line text-sm">
-            {pay.instructions || "Payment details abhi set nahi hain."}
+            {pay.instructions || "Payment details are not set yet."}
           </p>
           <input
             name="transactionRef"
@@ -148,7 +148,7 @@ export default function CreditsPage() {
       <section className={card}>
         <h2 className="mb-2 font-semibold">History</h2>
         {wallet?.history.length === 0 && (
-          <p className="text-sm text-muted">Abhi koi entry nahi.</p>
+          <p className="text-sm text-muted">No activity yet.</p>
         )}
         {wallet?.history.map((h) => (
           <p key={h.id} className="flex justify-between gap-2 py-1 text-sm">

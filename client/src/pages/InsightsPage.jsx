@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "@/api/client";
 import { useWallet } from "@/features/credits/WalletContext";
-
+import { useRef } from "react";
+import { Globe, Lock, Target, TrendingUp } from "lucide-react";
+import { useAuth } from "@/features/auth/AuthContext";
 const countries = [
   ["US", "US"],
   ["GB", "UK"],
@@ -31,7 +33,7 @@ const reports = {
     title: "Opportunities",
     path: "opportunities",
     price: "opportunity",
-    help: "Zyada ratings magar kam score wali apps. Score sirf andaza hai.",
+    help: "Popular apps with weak ratings. The score is an estimate.", // opportunity
     fields: [
       select("country", "Country", countries, "US"),
       select("platform", "Platform", platforms, "ios"),
@@ -64,7 +66,7 @@ const reports = {
     title: "Rising apps",
     path: "rising",
     price: "rising",
-    help: "Pichle 7 din mein chart par upar aane wali aur nayi apps.",
+    help: "Apps climbing or newly entering the chart in the last 7 days.", // rising
     fields: [
       select("country", "Country", countries, "US"),
       select("platform", "Platform", platforms, "ios"),
@@ -74,13 +76,13 @@ const reports = {
     info: (a) =>
       a.previousRank == null
         ? `New at #${a.rank}`
-        : `#${a.rank}, ${a.change} upar`,
+        : `#${a.rank}, ${a.change} places up`,
   },
   gap: {
     title: "Country gap",
     path: "country-gap",
     price: "gap",
-    help: "Pehli country ke chart mein hain, doosri ke chart mein nahi.",
+    help: "Apps on one country chart but not on the other.", // gap
     fields: [
       select("from", "From", countries, "US"),
       select("to", "Not in", countries, "PK"),
@@ -93,15 +95,19 @@ const reports = {
 };
 
 function Report({ report, price }) {
-  const { reload } = useWallet();
+  const { user } = useAuth();
+  const { wallet, reload } = useWallet();
   const [values, setValues] = useState(() =>
     Object.fromEntries(report.fields.map((f) => [f.name, f.value])),
   );
   const [rows, setRows] = useState(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const sheet = useRef(null);
+  const admin = user.role === "admin";
 
   async function run() {
+    sheet.current.close();
     setBusy(true);
     setMessage("");
     setRows(null);
@@ -112,24 +118,24 @@ function Report({ report, price }) {
       setRows(report.rows(data));
       await reload();
     } catch (e) {
-      setMessage(e.status === 402 ? "Credits kam hain." : e.message);
+      setMessage(e.status === 402 ? "Not enough credits." : e.message);
     }
     setBusy(false);
   }
 
   return (
     <div className="space-y-4">
-      <p className="text-muted">{report.help}</p>
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
         {report.fields.map((f) => (
-          <label key={f.name} className="text-sm">
+          <label key={f.name} className="text-sm font-semibold">
             {f.label}
             <select
-              className="mt-1 w-full rounded-lg border border-line bg-surface p-2.5"
+              className="mt-1 w-full rounded-xl border border-line bg-surface p-2.5 font-normal"
               value={values[f.name]}
               onChange={(e) => {
                 setValues({ ...values, [f.name]: e.target.value });
                 setRows(null);
+                setMessage("");
               }}
             >
               {f.options.map(([v, text]) => (
@@ -141,26 +147,64 @@ function Report({ report, price }) {
           </label>
         ))}
       </div>
+
       <button
-        onClick={run}
+        onClick={() => sheet.current.showModal()}
         disabled={busy}
-        className="rounded-lg bg-accent px-4 py-2.5 font-semibold text-on-accent disabled:opacity-50"
+        className="w-full rounded-xl bg-accent px-5 py-3 font-bold text-on-accent transition active:scale-95 disabled:opacity-50 md:w-auto"
       >
-        {busy
-          ? "Loading…"
-          : `Run report${price != null ? ` (${price} credits)` : ""}`}
+        {busy ? "Analyzing…" : "Run report"}
       </button>
-      {message && <p role="alert">{message}</p>}
-      {rows?.length === 0 && (
-        <p>Abhi is report ka data nahi. Credits nahi katay.</p>
+
+      {message && (
+        <p
+          role="alert"
+          className="rounded-xl border border-line bg-surface p-4"
+        >
+          {message}{" "}
+          <Link to="/credits" className="font-bold text-accent">
+            Get credits
+          </Link>
+        </p>
       )}
-      <ul className="grid gap-3 md:grid-cols-2">
-        {rows?.map((a) => (
-          <li key={a.id}>
+
+      {!rows && (
+        <div className="relative space-y-2" aria-hidden="true">
+          {[1, 2, 3].map((n) => (
+            <div
+              key={n}
+              className={`flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 ${busy ? "animate-pulse" : ""}`}
+            >
+              <span className="h-12 w-12 rounded-xl bg-line" />
+              <span className="h-3 flex-1 rounded bg-line" />
+            </div>
+          ))}
+          {!busy && (
+            <Lock className="absolute inset-0 m-auto text-accent" size={32} />
+          )}
+        </div>
+      )}
+
+      {rows?.length === 0 && (
+        <p className="rounded-2xl border border-line bg-surface p-6 text-center">
+          No data for this report yet. No credits were used.
+        </p>
+      )}
+
+      <ol className="space-y-2">
+        {rows?.map((a, i) => (
+          <li
+            key={a.id}
+            className="pop"
+            style={{ animationDelay: `${Math.min(i, 10) * 40}ms` }}
+          >
             <Link
               to={`/apps/${a.appId}`}
-              className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3"
+              className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3 transition hover:shadow-lg"
             >
+              <span className="w-8 text-center font-display text-lg font-extrabold text-accent">
+                {i + 1}
+              </span>
               <img
                 src={a.iconUrl}
                 alt=""
@@ -174,13 +218,46 @@ function Report({ report, price }) {
             </Link>
           </li>
         ))}
-      </ul>
+      </ol>
+
+      <dialog
+        ref={sheet}
+        className="m-auto mb-0 w-full max-w-md rounded-t-3xl bg-surface p-6 text-ink backdrop:bg-black/50 md:mb-auto md:rounded-3xl"
+      >
+        <h2 className="text-xl font-extrabold">Run {report.title}?</h2>
+        <p className="my-3 text-muted">
+          {admin
+            ? "Free for admins."
+            : `Costs ${price ?? "…"} credits. You have ${wallet?.balance ?? "…"}. Running the same report again today is free, and empty results cost nothing.`}
+        </p>
+        <div className="flex gap-2">
+          <button
+            onClick={run}
+            className="flex-1 rounded-xl bg-accent py-3 font-bold text-on-accent"
+          >
+            Confirm
+          </button>
+          <button
+            onClick={() => sheet.current.close()}
+            className="flex-1 rounded-xl border border-line py-3"
+          >
+            Cancel
+          </button>
+        </div>
+      </dialog>
     </div>
   );
 }
 
+const icons = { opportunity: Target, rising: TrendingUp, gap: Globe };
+
 export default function InsightsPage() {
-  const [tab, setTab] = useState("opportunity");
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState(() =>
+    Object.hasOwn(reports, params.get("tab"))
+      ? params.get("tab")
+      : "opportunity",
+  );
   const [prices, setPrices] = useState({});
 
   useEffect(() => {
@@ -190,19 +267,24 @@ export default function InsightsPage() {
   }, []);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
-      <h1 className="text-2xl font-bold">Insights</h1>
-      <div className="flex gap-2 overflow-x-auto">
-        {Object.entries(reports).map(([key, r]) => (
-          <button
-            key={key}
-            onClick={() => setTab(key)}
-            aria-pressed={tab === key}
-            className={`shrink-0 rounded-full border border-line px-4 py-2 text-sm ${tab === key ? "bg-accent text-on-accent" : "bg-surface"}`}
-          >
-            {r.title}
-          </button>
-        ))}
+    <div className="mx-auto max-w-5xl space-y-5">
+      <h1 className="text-3xl font-extrabold">Reports</h1>
+      <div className="grid gap-3 md:grid-cols-3">
+        {Object.entries(reports).map(([key, r]) => {
+          const Icon = icons[key];
+          return (
+            <button
+              key={key}
+              onClick={() => setTab(key)}
+              aria-pressed={tab === key}
+              className={`rounded-2xl border-2 bg-surface p-4 text-left transition hover:-translate-y-1 ${tab === key ? "border-accent shadow-lg" : "border-line"}`}
+            >
+              <Icon className="text-accent" />
+              <strong className="mt-2 block">{r.title}</strong>
+              <span className="text-sm text-muted">{r.help}</span>
+            </button>
+          );
+        })}
       </div>
       <Report
         key={tab}

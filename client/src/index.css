@@ -1,23 +1,25 @@
 @import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/figtree";
 
 :root {
-  --bg: #f6f7fb;
+  --bg: #f3f2fa;
   --surface: #fff;
-  --ink: #131a2d;
-  --muted: #5b647e;
-  --line: #e0e4ef;
-  --accent: #3345d1;
+  --ink: #17142e;
+  --muted: #625e7e;
+  --line: #e4e1f1;
+  --accent: #5b3df5;
   --on-accent: #fff;
   color-scheme: light;
 }
 .dark {
-  --bg: #0e1322;
-  --surface: #171d31;
-  --ink: #e9ecf8;
-  --muted: #99a2c1;
-  --line: #29314e;
-  --accent: #93a1ff;
-  --on-accent: #10152a;
+  --bg: #0f0d1d;
+  --surface: #1a1730;
+  --ink: #efedfb;
+  --muted: #a7a2c6;
+  --line: #2e2a4b;
+  --accent: #a694ff;
+  --on-accent: #140f2e;
   color-scheme: dark;
 }
 
@@ -29,10 +31,50 @@
   --color-line: var(--line);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
+  --font-sans: "Figtree Variable", system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", system-ui, sans-serif;
 }
 
 body {
-  @apply bg-bg text-ink antialiased;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right)
-    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  @apply bg-bg text-ink font-sans antialiased;
+  padding-top: env(safe-area-inset-top);
+}
+h1,
+h2 {
+  @apply font-display tracking-tight;
+}
+button,
+a,
+input,
+select {
+  @apply focus-visible:outline-2 focus-visible:outline-accent;
+}
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+}
+@keyframes float-up {
+  to {
+    opacity: 0;
+    transform: translateY(-60px) rotate(25deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pop {
+    animation: pop 0.4s ease-out both;
+  }
+  .coin {
+    animation: float-up 0.9s ease-out both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coin {
+    display: none;
+  }
 }
