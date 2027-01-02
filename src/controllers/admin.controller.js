@@ -2,6 +2,9 @@ import { Op } from "sequelize";
 import validator from "validator";
 import { App, CollectionRun, Country, User } from "../models/index.js";
 import { runDailyCollection } from "../services/collectionScheduler.service.js";
+import { randomUUID } from "crypto";
+import { CreditWallet, CreditTransaction } from "../models/Credit.model.js";
+import { changeCredits } from "../services/credit.service.js";
 
 export const getStats = async (req, res) => {
   const [users, apps, android, ios, lastRun] = await Promise.all([
@@ -123,4 +126,50 @@ export const restoreUser = async (req, res) => {
 
   await user.restore();
   res.json({ success: true, user });
+};
+
+export const getUserWallet = async (req, res) => {
+  const userId = req.params.id;
+  if (!validator.isUUID(userId)) return badRequest(res, "Invalid user id.");
+
+  const [wallet, history] = await Promise.all([
+    CreditWallet.findByPk(userId),
+    CreditTransaction.findAll({
+      where: { userId },
+      order: [["createdAt", "DESC"]],
+      limit: 100,
+    }),
+  ]);
+  res.json({ success: true, balance: wallet?.balance ?? 0, history });
+};
+
+export const adjustCredits = async (req, res) => {
+  const { id } = req.params;
+  const { amount, reason } = req.body || {};
+
+  if (!validator.isUUID(id)) return badRequest(res, "Invalid user id.");
+  if (!Number.isInteger(amount) || amount === 0 || Math.abs(amount) > 100000) {
+    return badRequest(
+      res,
+      "amount must be a non-zero whole number (max 100000).",
+    );
+  }
+  if (
+    typeof reason !== "string" ||
+    reason.trim().length < 3 ||
+    reason.length > 200
+  ) {
+    return badRequest(res, "reason must be 3 to 200 characters.");
+  }
+  if (!(await User.findByPk(id))) return notFound(res, "User");
+
+  // Balance kam pare to global error handler 402 dega
+  const balance = await changeCredits(
+    id,
+    amount,
+    "admin_adjust",
+    `admin:${req.user.id}:${randomUUID()}`,
+    reason.trim(),
+  );
+  res.json({ success: true, balance });
 };

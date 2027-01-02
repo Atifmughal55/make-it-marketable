@@ -10,6 +10,8 @@ import {
   startCollection,
   getCountries,
   restoreUser,
+  getUserWallet,
+  adjustCredits,
 } from "../controllers/admin.controller.js";
 
 const router = Router();
@@ -25,4 +27,7 @@ router.get("/runs", getRuns);
 router.post("/collect", startCollection);
 router.get("/countries", getCountries);
 router.post("/users/:id/restore", restoreUser);
+
+router.get("/users/:id/credits", getUserWallet);
+router.post("/users/:id/credits", adjustCredits);
 export default router;

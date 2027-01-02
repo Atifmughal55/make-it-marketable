@@ -35,6 +35,7 @@ export const CreditTransaction = sequelize.define(
     balanceAfter: { type: DataTypes.INTEGER, allowNull: false },
     type: { type: DataTypes.STRING(30), allowNull: false },
     reference: { type: DataTypes.STRING(100), allowNull: false },
+    note: DataTypes.STRING(200),
   },
   {
     tableName: "credit_transactions",

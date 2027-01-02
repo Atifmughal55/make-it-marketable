@@ -4,7 +4,7 @@ import { CreditWallet, CreditTransaction } from "../models/Credit.model.js";
 const WELCOME = 30;
 
 // amount positive = credit, negative = kharch
-export const changeCredits = (userId, amount, type, reference) =>
+export const changeCredits = (userId, amount, type, reference, note) =>
   sequelize.transaction(async (transaction) => {
     await CreditWallet.findOrCreate({ where: { userId }, transaction });
     // Row lock: do requests aik saath balance na bigaren
@@ -19,7 +19,7 @@ export const changeCredits = (userId, amount, type, reference) =>
     }
 
     await CreditTransaction.create(
-      { userId, amount, balanceAfter: balance, type, reference },
+      { userId, amount, balanceAfter: balance, type, reference, note },
       { transaction },
     );
     await wallet.update({ balance }, { transaction });
