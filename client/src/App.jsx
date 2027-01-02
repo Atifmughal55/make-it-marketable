@@ -30,6 +30,7 @@ export default function App() {
           <Route path="explore" element={<ExplorePage />} />
           <Route path="apps/:id" element={<AppDetailPage />} />
           <Route path="insights" element={<InsightsPage />} />
+          <Route path="compare" element={<ComparePage />} />
           <Route path="watchlist" element={<WatchlistPage />} />
           <Route path="credits" element={<CreditsPage />} />
           <Route path="*" element={<Navigate to="/" />} />

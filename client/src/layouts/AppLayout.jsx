@@ -4,6 +4,7 @@ import {
   Coins,
   Compass,
   FileBarChart,
+  GitCompare,
   LayoutDashboard,
   LogOut,
   Shield,
@@ -16,6 +17,7 @@ const links = [
   ["/", "Dashboard", LayoutDashboard],
   ["/explore", "Discover", Compass],
   ["/insights", "Reports", FileBarChart],
+  ["/compare", "Compare", GitCompare],
   ["/watchlist", "Saved", Bookmark],
   ["/credits", "Credits", Coins],
 ];
