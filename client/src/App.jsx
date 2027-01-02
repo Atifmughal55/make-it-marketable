@@ -9,6 +9,7 @@ import InsightsPage from "./pages/InsightsPage";
 import CreditsPage from "./pages/CreditsPage";
 import HomePage from "./pages/HomePage";
 import WatchlistPage from "./pages/WatchlistPage";
+import AdminPage from "./pages/AdminPage";
 
 const Soon = ({ title }) => <h1 className="text-2xl font-bold">{title}</h1>;
 
@@ -22,6 +23,9 @@ export default function App() {
     <WalletProvider key={user.id}>
       <Routes>
         <Route element={<AppLayout />}>
+          {user.role === "admin" && (
+            <Route path="admin" element={<AdminPage />} />
+          )}
           <Route index element={<HomePage />} />
           <Route path="explore" element={<ExplorePage />} />
           <Route path="apps/:id" element={<AppDetailPage />} />

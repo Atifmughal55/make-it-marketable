@@ -1,5 +1,13 @@
-import { NavLink, Outlet } from "react-router-dom";
-import { Coins, Compass, Home, LogOut, Sparkles, Star } from "lucide-react";
+import { NavLink, Outlet, Link } from "react-router-dom";
+import {
+  Coins,
+  Compass,
+  Home,
+  LogOut,
+  Sparkles,
+  Star,
+  Shield,
+} from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useWallet } from "@/features/credits/WalletContext";
 import { useTheme } from "@/hooks/useTheme";
@@ -18,7 +26,7 @@ const linkClass = ({ isActive }) =>
   }`;
 
 export default function AppLayout() {
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
   const { wallet, claim } = useWallet();
   const [theme, setTheme] = useTheme();
 
@@ -46,6 +54,15 @@ export default function AppLayout() {
             >
               Daily credits
             </button>
+          )}
+          {user.role === "admin" && (
+            <Link
+              to="/admin"
+              aria-label="Admin panel"
+              className="p-2 text-accent"
+            >
+              <Shield size={18} />
+            </Link>
           )}
           <select
             aria-label="Theme"
