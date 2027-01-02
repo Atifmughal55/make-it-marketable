@@ -7,6 +7,8 @@ import cors from "cors";
 import swaggerUi from "swagger-ui-express";
 import openapi from "./docs/openapi.js";
 import creditRoutes from "./routes/credits.routes.js";
+import watchlistRoutes from "./routes/watchlist.routes.js";
+
 const app = express();
 
 // Sirf in origins ko cross-origin access
@@ -38,7 +40,7 @@ if (process.env.NODE_ENV !== "production") {
   app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(openapi));
 }
 app.use("/api/v1/credits", creditRoutes);
-
+app.use("/api/v1/watchlist", watchlistRoutes);
 // Jo route mojood nahi
 app.use((req, res) => {
   res.status(404).json({ success: false, message: "Route not found." });
