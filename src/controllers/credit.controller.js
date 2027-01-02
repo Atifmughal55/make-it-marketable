@@ -1,11 +1,15 @@
 import { CreditWallet, CreditTransaction } from "../models/Credit.model.js";
-import { changeCredits } from "../services/credit.service.js";
+import {
+  changeCredits,
+  grantWelcomeBonus,
+} from "../services/credit.service.js";
 
 const DAILY = 10;
 const day = (time = Date.now()) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(time);
 
 export const getWallet = async (req, res) => {
+  await grantWelcomeBonus(req.user);
   const userId = req.user.id;
   const [wallet, claimed, history] = await Promise.all([
     CreditWallet.findByPk(userId),
@@ -29,6 +33,7 @@ export const getWallet = async (req, res) => {
 };
 
 export const claimDaily = async (req, res) => {
+  await grantWelcomeBonus(req.user);
   if (!req.user.isEmailVerified) {
     return res.status(403).json({ message: "Verify your email first" });
   }

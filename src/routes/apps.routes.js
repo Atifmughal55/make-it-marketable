@@ -9,8 +9,37 @@ import {
   getRankings,
 } from "../controllers/apps.controller.js";
 import { protect } from "../middleware/auth.middleware.js";
+import { charge } from "../middleware/charge.middleware.js";
 
 const router = express.Router();
+
+const list = (ids) => [
+  ...new Set(
+    String(ids || "")
+      .split(",")
+      .map((i) => i.trim())
+      .filter(Boolean),
+  ),
+];
+
+const compareCharge = charge({
+  type: "compare",
+  cost: (req) => (list(req.query.ids).length > 2 ? 10 : 5),
+  key: (req) =>
+    `${list(req.query.ids).sort()}|${String(req.query.country || "").toUpperCase()}`,
+  hasData: (body) =>
+    body.comparison?.some(
+      (app) => Object.keys(app.latestMetricsByCountry).length,
+    ),
+});
+
+const growthCharge = charge({
+  type: "growth",
+  cost: () => 8,
+  key: (req) =>
+    `${req.params.id}|${String(req.query.country || "").toUpperCase()}`,
+  hasData: (body) => ["success", "partial"].includes(body.status),
+});
 const appsLimit = rateLimit({
   windowMs: 60 * 1000,
   limit: 100,
@@ -23,9 +52,9 @@ router.use(appsLimit);
 router.use(protect);
 
 router.get("/", getApps);
-router.get("/compare", compareApps);
+router.get("/compare", compareCharge, compareApps);
 router.get("/rankings", getRankings); // /:id se upar
 router.get("/:id/overview", getAppOverview);
-router.get("/:id/growth", getAppGrowth);
+router.get("/:id/growth", compareCharge, getAppGrowth);
 router.get("/:id", getAppById); // hamesha aakhir mein
 export default router;
