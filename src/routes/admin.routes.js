@@ -13,6 +13,11 @@ import {
   getUserWallet,
   adjustCredits,
 } from "../controllers/admin.controller.js";
+import {
+  listPackages,
+  createPackage,
+  updatePackage,
+} from "../controllers/package.controller.js";
 
 const router = Router();
 router.use(protect, allow("admin"));
@@ -30,4 +35,8 @@ router.post("/users/:id/restore", restoreUser);
 
 router.get("/users/:id/credits", getUserWallet);
 router.post("/users/:id/credits", adjustCredits);
+
+router.get("/packages", listPackages(true));
+router.post("/packages", createPackage);
+router.patch("/packages/:id", updatePackage);
 export default router;
