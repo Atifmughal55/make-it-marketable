@@ -4,7 +4,9 @@ import { protect } from "../middleware/auth.middleware.js";
 import { charge } from "../middleware/charge.middleware.js";
 import {
   getOpportunities,
+  getRising,
   readFilters,
+  readRising,
 } from "../controllers/insights.controller.js";
 
 const router = Router();
@@ -19,6 +21,17 @@ router.get(
     hasData: (body) => body.opportunities?.length > 0,
   }),
   getOpportunities,
+);
+
+router.get(
+  "/rising",
+  charge({
+    type: "rising",
+    cost: () => 10,
+    key: (req) => JSON.stringify(readRising(req.query)),
+    hasData: (body) => body.rising?.length > 0 || body.newEntries?.length > 0,
+  }),
+  getRising,
 );
 
 export default router;
