@@ -6,6 +6,7 @@ import LoginPage from "@/pages/LoginPage";
 import ExplorePage from "./pages/ExplorePage";
 import AppDetailPage from "./pages/AppDetailPage";
 import InsightsPage from "./pages/InsightsPage";
+import CreditsPage from "./pages/CreditsPage";
 
 const Soon = ({ title }) => <h1 className="text-2xl font-bold">{title}</h1>;
 
@@ -24,7 +25,7 @@ export default function App() {
           <Route path="apps/:id" element={<AppDetailPage />} />
           <Route path="insights" element={<InsightsPage />} />
           <Route path="watchlist" element={<Soon title="Watchlist" />} />
-          <Route path="credits" element={<Soon title="Credits" />} />
+          <Route path="credits" element={<CreditsPage />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Route>
       </Routes>
