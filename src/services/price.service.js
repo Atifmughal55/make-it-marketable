@@ -7,6 +7,7 @@ export const DEFAULTS = {
   opportunity: 15,
   rising: 10,
   gap: 10,
+  aso: 10,
 };
 
 export const getPrices = async () => {

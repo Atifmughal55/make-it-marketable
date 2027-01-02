@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { api } from "@/api/client";
 import GrowthPanel from "@/features/apps/GrowthPanel";
 import RankPanel from "../features/apps/RankPanel";
+import AsoPanel from "../features/apps/AsoPanel";
 
 const number = (v) => (v == null ? "—" : Number(v).toLocaleString());
 
@@ -115,6 +116,7 @@ export default function AppDetailPage() {
 
       <GrowthPanel key={app.appId} appId={app.appId} />
       <RankPanel key={`rank-${app.appId}`} appId={app.appId} />
+      <AsoPanel key={`aso-${app.appId}`} appId={app.appId} />
       {app.description && (
         <details className="rounded-2xl border border-line bg-surface p-5">
           <summary className="cursor-pointer font-bold">About this app</summary>

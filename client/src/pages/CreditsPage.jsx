@@ -17,6 +17,7 @@ const types = {
   rising: "Rising apps",
   gap: "Country gap",
   rankHistory: "Rank history",
+  aso: "Listing audit",
 };
 
 export default function CreditsPage() {

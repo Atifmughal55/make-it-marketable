@@ -1013,3 +1013,78 @@ export const getRankHistory = async (req, res) => {
 
   res.json({ success: true, history: rows.reverse() });
 };
+
+export const getAsoAudit = async (req, res) => {
+  const { id } = req.params;
+  const app = await App.findOne({
+    where: isUUID(id) ? { id } : { appId: id },
+    include: {
+      association: "metrics",
+      separate: true,
+      order: [["recordedAt", "DESC"]],
+      limit: 30,
+    },
+  });
+  if (!app)
+    return res.status(404).json({ success: false, message: "App not found." });
+  // Description ke baghair audit ka matlab nahi
+  if (!app.description) return res.json({ success: true, audit: null });
+
+  const title = app.title || "";
+  const text = app.description;
+  const latest = app.metrics[0];
+  const check = (label, passed, points, tip) => ({
+    label,
+    passed,
+    points,
+    tip,
+  });
+
+  const checks = [
+    check(
+      "Title length",
+      title.length >= 15 && title.length <= 30,
+      15,
+      "Use 15 to 30 characters.",
+    ),
+    check(
+      "Keyword in title",
+      /[:\-–|]/.test(title),
+      10,
+      "Add a short keyword phrase after the brand name.",
+    ),
+    check(
+      "Description length",
+      text.length >= 1000,
+      20,
+      "Write at least 1,000 characters.",
+    ),
+    check(
+      "Strong opening",
+      text.split("\n")[0].length <= 170,
+      15,
+      "Keep the first line short and clear.",
+    ),
+    check(
+      "Easy to scan",
+      (text.match(/\n/g) || []).length >= 5,
+      15,
+      "Break the text into short sections.",
+    ),
+    check(
+      "Rating 4.0 or higher",
+      Number(latest?.averageRating) >= 4,
+      15,
+      "Fix common complaints and ask happy users to rate.",
+    ),
+    check(
+      "Enough ratings",
+      Number(latest?.ratingCount) >= 100,
+      10,
+      "Prompt users to rate at a good moment.",
+    ),
+  ];
+
+  const score = checks.reduce((sum, c) => sum + (c.passed ? c.points : 0), 0);
+  res.json({ success: true, audit: { score, checks } });
+};

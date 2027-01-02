@@ -8,6 +8,7 @@ import {
   compareApps,
   getRankings,
   getRankHistory,
+  getAsoAudit,
 } from "../controllers/apps.controller.js";
 import { protect } from "../middleware/auth.middleware.js";
 import { charge } from "../middleware/charge.middleware.js";
@@ -67,6 +68,17 @@ router.get(
     hasData: (body) => body.history?.length > 1,
   }),
   getRankHistory,
+);
+
+router.get(
+  "/:id/aso",
+  charge({
+    type: "aso",
+    price: () => "aso",
+    key: (req) => req.params.id,
+    hasData: (body) => Boolean(body.audit),
+  }),
+  getAsoAudit,
 );
 router.get("/:id", getAppById); // hamesha aakhir mein
 export default router;
