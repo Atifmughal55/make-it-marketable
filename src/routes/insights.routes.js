@@ -18,7 +18,7 @@ router.get(
   "/opportunities",
   charge({
     type: "opportunity",
-    cost: () => 15,
+    price: () => "opportunity",
     key: (req) => JSON.stringify(readFilters(req.query)),
     hasData: (body) => body.opportunities?.length > 0,
   }),
@@ -29,7 +29,7 @@ router.get(
   "/rising",
   charge({
     type: "rising",
-    cost: () => 10,
+    price: () => "rising",
     key: (req) => JSON.stringify(readRising(req.query)),
     hasData: (body) => body.rising?.length > 0 || body.newEntries?.length > 0,
   }),
@@ -40,7 +40,7 @@ router.get(
   "/country-gap",
   charge({
     type: "gap",
-    cost: () => 10,
+    price: () => "gap",
     key: (req) => JSON.stringify(readGap(req.query)),
     hasData: (body) => body.apps?.length > 0,
   }),

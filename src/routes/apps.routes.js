@@ -24,7 +24,7 @@ const list = (ids) => [
 
 const compareCharge = charge({
   type: "compare",
-  cost: (req) => (list(req.query.ids).length > 2 ? 10 : 5),
+  price: (req) => (list(req.query.ids).length > 2 ? "compareMany" : "compare2"),
   key: (req) =>
     `${list(req.query.ids).sort()}|${String(req.query.country || "").toUpperCase()}`,
   hasData: (body) =>
@@ -35,7 +35,7 @@ const compareCharge = charge({
 
 const growthCharge = charge({
   type: "growth",
-  cost: () => 8,
+  price: () => "growth",
   key: (req) =>
     `${req.params.id}|${String(req.query.country || "").toUpperCase()}`,
   hasData: (body) => ["success", "partial"].includes(body.status),

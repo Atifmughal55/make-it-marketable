@@ -12,6 +12,7 @@ import {
   restoreUser,
   getUserWallet,
   adjustCredits,
+  setPrice,
 } from "../controllers/admin.controller.js";
 import {
   listPackages,
@@ -46,4 +47,6 @@ router.patch("/packages/:id", updatePackage);
 
 router.get("/payments", allPayments);
 router.patch("/payments/:id", reviewPayment);
+
+router.put("/prices/:key", setPrice);
 export default router;

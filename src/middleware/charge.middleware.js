@@ -4,14 +4,14 @@ import {
   changeCredits,
   grantWelcomeBonus,
 } from "../services/credit.service.js";
-
+import { getPrices } from "../services/price.service.js";
 const day = () =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(
     new Date(),
   );
 
 export const charge =
-  ({ type, cost, key, hasData }) =>
+  ({ type, price, key, hasData }) =>
   async (req, res, next) => {
     if (req.user.role === "admin") return next();
 
@@ -23,12 +23,12 @@ export const charge =
     if (await CreditTransaction.count({ where: { userId, reference } }))
       return next();
     await grantWelcomeBonus(req.user);
-
+    const amount = (await getPrices())[price(req)];
     const send = res.json.bind(res);
     res.json = (body) => {
       if (res.statusCode >= 400 || !hasData(body)) return send(body);
 
-      changeCredits(userId, -cost(req), type, reference)
+      changeCredits(userId, -amount, type, reference)
         .then(() => send(body))
         .catch((error) => {
           if (error.name === "SequelizeUniqueConstraintError")

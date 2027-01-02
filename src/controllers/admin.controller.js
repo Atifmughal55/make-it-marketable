@@ -5,6 +5,8 @@ import { runDailyCollection } from "../services/collectionScheduler.service.js";
 import { randomUUID } from "crypto";
 import { CreditWallet, CreditTransaction } from "../models/Credit.model.js";
 import { changeCredits } from "../services/credit.service.js";
+import FeaturePrice from "../models/FeaturePrice.model.js"; // imports mein
+import { DEFAULTS, getPrices } from "../services/price.service.js";
 
 export const getStats = async (req, res) => {
   const [users, apps, android, ios, lastRun] = await Promise.all([
@@ -172,4 +174,15 @@ export const adjustCredits = async (req, res) => {
     reason.trim(),
   );
   res.json({ success: true, balance });
+};
+
+export const setPrice = async (req, res) => {
+  const { key } = req.params;
+  const { cost } = req.body || {};
+  if (!Object.hasOwn(DEFAULTS, key)) return notFound(res, "Feature");
+  if (!Number.isInteger(cost) || cost < 0 || cost > 1000) {
+    return badRequest(res, "cost must be a whole number from 0 to 1000.");
+  }
+  await FeaturePrice.upsert({ key, cost });
+  res.json({ success: true, prices: await getPrices() });
 };

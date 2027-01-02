@@ -7,6 +7,7 @@ import {
   createPayment,
   myPayments,
 } from "../controllers/payment.controller.js";
+import { getPrices } from "../services/price.service.js";
 
 const router = Router();
 router.use(rateLimit({ windowMs: 60 * 1000, limit: 30 }), protect);
@@ -17,4 +18,8 @@ router.get("/packages", listPackages(false));
 
 router.post("/payments", createPayment);
 router.get("/payments", myPayments);
+
+router.get("/prices", async (req, res) =>
+  res.json({ success: true, prices: await getPrices() }),
+);
 export default router;
